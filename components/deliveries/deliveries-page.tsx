@@ -2,12 +2,19 @@
 
 import type { DealProgress } from "@prisma/client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
-import { Button } from "@/components/shared/button";
 import { Select } from "@/components/shared/select";
 import { StatusPill } from "@/components/shared/status-pill";
 import { formatCurrency, formatDate } from "@/lib/format";
+
+type SupplierRiskItem = {
+  id: string;
+  supplierName: string;
+  itemDescription: string;
+  status: string;
+  reason: "eta_after_deadline" | "stuck";
+};
 
 type DeliveryItem = {
   id: string;
@@ -20,20 +27,35 @@ type DeliveryItem = {
   currency: string;
   daysRemaining: number;
   severity: "overdue" | "due_this_week" | "due_next_week";
+  supplierRisk: SupplierRiskItem[];
+  atRisk: boolean;
 };
 
 export function DeliveriesPage() {
   const [items, setItems] = useState<DeliveryItem[]>([]);
-  const [summary, setSummary] = useState({ overdue: 0, dueThisWeek: 0, dueNextWeek: 0 });
+  const [summary, setSummary] = useState({
+    overdue: 0,
+    dueThisWeek: 0,
+    dueNextWeek: 0,
+    supplierAtRisk: 0,
+  });
   const [windowDays, setWindowDays] = useState("14");
   const [loading, setLoading] = useState(true);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
     const response = await fetch(`/api/deliveries?window=${windowDays}`);
     const json = await response.json();
     setItems(json.items ?? []);
-    setSummary(json.summary ?? { overdue: 0, dueThisWeek: 0, dueNextWeek: 0 });
+    setSummary(
+      json.summary ?? {
+        overdue: 0,
+        dueThisWeek: 0,
+        dueNextWeek: 0,
+        supplierAtRisk: 0,
+      },
+    );
     setLoading(false);
   }, [windowDays]);
 
@@ -46,6 +68,9 @@ export function DeliveriesPage() {
     if (severity === "due_this_week") return "border-l-4 border-l-[var(--color-warning)]";
     return "border-l-4 border-l-[var(--color-accent)]";
   };
+
+  const riskLabel = (reason: SupplierRiskItem["reason"]) =>
+    reason === "eta_after_deadline" ? "ETA after deadline" : "Stuck in status";
 
   return (
     <div className="space-y-5">
@@ -71,7 +96,7 @@ export function DeliveriesPage() {
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-4">
         <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
           <p className="text-sm text-[var(--color-danger)]">Overdue</p>
           <p className="text-2xl font-semibold">{summary.overdue}</p>
@@ -84,6 +109,10 @@ export function DeliveriesPage() {
           <p className="text-sm text-[var(--color-text-secondary)]">Due next week</p>
           <p className="text-2xl font-semibold">{summary.dueNextWeek}</p>
         </div>
+        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+          <p className="text-sm text-[var(--color-danger)]">Supplier at risk</p>
+          <p className="text-2xl font-semibold">{summary.supplierAtRisk}</p>
+        </div>
       </div>
 
       <div className="overflow-hidden surface">
@@ -95,62 +124,99 @@ export function DeliveriesPage() {
               <th className="px-4 py-3">Delivery End</th>
               <th className="px-4 py-3">Days</th>
               <th className="px-4 py-3">Progress</th>
+              <th className="px-4 py-3">Risk</th>
               <th className="px-4 py-3 text-right">Total</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-[var(--color-text-secondary)]">
+                <td colSpan={7} className="px-4 py-8 text-center text-[var(--color-text-secondary)]">
                   Loading...
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-[var(--color-text-secondary)]">
+                <td colSpan={7} className="px-4 py-10 text-center text-[var(--color-text-secondary)]">
                   No upcoming deliveries in this window.
                 </td>
               </tr>
             ) : (
               items.map((item) => (
-                <tr
-                  key={item.id}
-                  className={`border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-tertiary)] ${severityRow(item.severity)}`}
-                >
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/deals?deal=${item.id}`}
-                      className="font-medium hover:text-[var(--color-accent)]"
-                    >
-                      {item.companyName}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                    {item.brand ?? "—"}
-                  </td>
-                  <td className="px-4 py-3">{formatDate(item.deliveryEnd)}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={
-                        item.daysRemaining < 0
-                          ? "text-[var(--color-danger)]"
-                          : item.daysRemaining <= 7
-                            ? "text-[var(--color-warning)]"
-                            : ""
-                      }
-                    >
-                      {item.daysRemaining < 0
-                        ? `${Math.abs(item.daysRemaining)}d overdue`
-                        : `${item.daysRemaining}d`}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusPill kind="progress" value={item.progress} />
-                  </td>
-                  <td className="px-4 py-3 text-right font-medium">
-                    {formatCurrency(item.dealTotal, item.currency)}
-                  </td>
-                </tr>
+                <Fragment key={item.id}>
+                  <tr
+                    className={`border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-tertiary)] ${severityRow(item.severity)}`}
+                  >
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/deals?deal=${item.id}`}
+                        className="font-medium hover:text-[var(--color-accent)]"
+                      >
+                        {item.companyName}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                      {item.brand ?? "—"}
+                    </td>
+                    <td className="px-4 py-3">{formatDate(item.deliveryEnd)}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={
+                          item.daysRemaining < 0
+                            ? "text-[var(--color-danger)]"
+                            : item.daysRemaining <= 7
+                              ? "text-[var(--color-warning)]"
+                              : ""
+                        }
+                      >
+                        {item.daysRemaining < 0
+                          ? `${Math.abs(item.daysRemaining)}d overdue`
+                          : `${item.daysRemaining}d`}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusPill kind="progress" value={item.progress} />
+                    </td>
+                    <td className="px-4 py-3">
+                      {item.atRisk ? (
+                        <button
+                          type="button"
+                          className="text-xs font-medium text-[var(--color-danger)] underline"
+                          onClick={() =>
+                            setExpandedId((current) =>
+                              current === item.id ? null : item.id,
+                            )
+                          }
+                        >
+                          {item.supplierRisk.length} supplier
+                          {item.supplierRisk.length === 1 ? "" : "s"}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-[var(--color-text-tertiary)]">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium">
+                      {formatCurrency(item.dealTotal, item.currency)}
+                    </td>
+                  </tr>
+                  {expandedId === item.id && item.supplierRisk.length > 0 ? (
+                    <tr className="bg-[var(--color-bg-secondary)]">
+                      <td colSpan={7} className="px-4 py-3">
+                        <ul className="space-y-1 text-xs text-[var(--color-text-secondary)]">
+                          {item.supplierRisk.map((risk) => (
+                            <li key={risk.id}>
+                              <span className="font-medium text-[var(--color-text-primary)]">
+                                {risk.supplierName}
+                              </span>
+                              {" · "}
+                              {risk.itemDescription} — {riskLabel(risk.reason)}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
               ))
             )}
           </tbody>

@@ -699,26 +699,30 @@ async function gatherSummaryData(settings: NotificationSettings) {
     
     pipeline: await db.query(`
       SELECT progress, COUNT(*) as count, COALESCE(SUM(deal_total), 0) as value
-      FROM deals WHERE status = 'open' AND is_backlogged = FALSE
+      FROM deals
+      WHERE progress NOT IN ('delivered', 'lost') AND is_backlogged = FALSE
       GROUP BY progress
     `),
     
     openDealsTotal: await db.query(`
       SELECT COUNT(*) as count, COALESCE(SUM(deal_total), 0) as value
-      FROM deals WHERE status = 'open' AND is_backlogged = FALSE
+      FROM deals
+      WHERE progress NOT IN ('delivered', 'lost') AND is_backlogged = FALSE
     `),
     
     wonThisMonth: await db.query(`
       SELECT COUNT(*) as count, COALESCE(SUM(deal_total), 0) as value
-      FROM deals WHERE status = 'won' AND won_date >= DATE_TRUNC('month', CURRENT_DATE)
+      FROM deals
+      WHERE progress IN ('order_received', 'on_delivery', 'delivered')
+        AND won_date >= DATE_TRUNC('month', CURRENT_DATE)
     `),
     
     upcomingDeliveries: await db.query(`
       SELECT company_name, brand, delivery_end,
              (delivery_end - CURRENT_DATE) as days_remaining
       FROM deals
-      WHERE status = 'won' AND delivery_end <= CURRENT_DATE + INTERVAL '${alertWindow} days'
-        AND progress NOT IN ('completed', 'lost')
+      WHERE progress IN ('order_received', 'on_delivery')
+        AND delivery_end <= CURRENT_DATE + INTERVAL '${alertWindow} days'
       ORDER BY delivery_end ASC
       LIMIT 10
     `),
@@ -745,7 +749,8 @@ async function gatherSummaryData(settings: NotificationSettings) {
     followUpReminders: await db.query(`
       SELECT company_name, next_action_note
       FROM deals
-      WHERE next_action_date = CURRENT_DATE AND status = 'open'
+      WHERE next_action_date = CURRENT_DATE
+        AND progress NOT IN ('delivered', 'lost')
     `),
     
     appUrl: process.env.APP_URL,

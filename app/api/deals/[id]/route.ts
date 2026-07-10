@@ -48,7 +48,13 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     const result = await deleteDeal(id);
 
     if (!result.success) {
-      return jsonError("Delete failed", 404, result.errors);
+      const status =
+        result.errors.general === "Deal not found"
+          ? 404
+          : result.errors.general?.includes("issued supplier POs")
+            ? 400
+            : 400;
+      return jsonError("Delete failed", status, result.errors);
     }
 
     return jsonOk({ success: true });

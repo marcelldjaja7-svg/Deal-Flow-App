@@ -81,6 +81,20 @@ export const SUPPLIER_STATUS_OPTIONS = (
   Object.entries(SUPPLIER_STATUS_LABELS) as [SupplierStatus, string][]
 ).map(([value, label]) => ({ value, label }));
 
+/** Supplier items with issued POs — block deal delete when any exist. */
+export const ISSUED_SUPPLIER_STATUSES: SupplierStatus[] = [
+  "po_issued",
+  "on_delivery",
+  "delivered",
+];
+
+/** Statuses past waiting_quote — do not auto-mutate on upstream deal edits. */
+export const SUPPLIER_POST_QUOTE_STATUSES: SupplierStatus[] = [
+  "po_issued",
+  "on_delivery",
+  "delivered",
+];
+
 export const BACKLOG_REASON_LABELS = {
   waiting_quote: "Waiting for Supplier Quote",
   internal_approval: "Internal Approval Pending",

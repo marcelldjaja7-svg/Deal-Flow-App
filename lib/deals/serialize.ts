@@ -34,13 +34,12 @@ function sumLineMetric(
   return lineItems.reduce((sum, item) => sum + Number(item[field]), 0);
 }
 
-function resolvePoNumber(
-  deal: Pick<Deal, "poNumber">,
+function collectSupplierPoNumbers(
   supplierItems: Pick<SupplierPipelineItem, "poNumber">[],
-) {
-  if (deal.poNumber?.trim()) return deal.poNumber.trim();
-  const supplierPo = supplierItems.find((item) => item.poNumber?.trim());
-  return supplierPo?.poNumber?.trim() ?? null;
+): string[] {
+  return supplierItems
+    .map((item) => item.poNumber?.trim())
+    .filter((po): po is string => Boolean(po));
 }
 
 export function serializeDeal(
@@ -83,7 +82,8 @@ export function serializeDeal(
     deliveryEnd: toIsoDate(deal.deliveryEnd),
     deliveryNotes: deal.deliveryNotes,
     dealTotal: Number(deal.dealTotal),
-    poNumber: resolvePoNumber(deal, supplierItems),
+    poNumber: deal.poNumber?.trim() || null,
+    supplierPoNumbers: collectSupplierPoNumbers(supplierItems),
     qty,
     amount,
     totalAmount,

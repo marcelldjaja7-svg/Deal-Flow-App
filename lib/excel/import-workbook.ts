@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx";
 
+import { assertBacklogConsistency } from "@/lib/backlog/consistency";
+import { upsertBacklogForDeal } from "@/lib/backlog/service";
 import prisma from "@/lib/prisma";
 import {
   emptyResult,
@@ -429,8 +431,13 @@ async function importSupplierPipelineSheet(
     };
 
     try {
-      await findOrCreateSupplier({ companyName: supplierName });
-      await prisma.supplierPipelineItem.create({ data });
+      const supplierMasterId = await findOrCreateSupplier({
+        companyName: supplierName,
+      });
+
+      await prisma.supplierPipelineItem.create({
+        data: { ...data, supplierMasterId },
+      });
       result.created++;
     } catch {
       result.errors.push({
@@ -482,28 +489,28 @@ async function importBacklogSheet(
     };
 
     try {
-      const existing = await prisma.backlogItem.findUnique({
-        where: { dealId: deal.id },
+      const hadActive = await prisma.backlogItem.findFirst({
+        where: { dealId: deal.id, resolvedAt: null },
       });
 
-      if (existing) {
-        await prisma.backlogItem.update({
-          where: { id: existing.id },
-          data: { ...backlogData, resolvedAt: null },
-        });
-        await prisma.deal.update({
-          where: { id: deal.id },
-          data: { isBacklogged: true },
-        });
+      await prisma.$transaction(async (tx) => {
+        await upsertBacklogForDeal(
+          {
+            dealId: deal.id,
+            reason: backlogData.reason,
+            priority: backlogData.priority,
+            notes: backlogData.notes,
+            followUpDate: backlogData.followUpDate,
+            owner: backlogData.owner,
+          },
+          { tx, logActivity: true },
+        );
+      });
+      await assertBacklogConsistency(deal.id);
+
+      if (hadActive) {
         result.updated++;
       } else {
-        await prisma.backlogItem.create({
-          data: { dealId: deal.id, ...backlogData },
-        });
-        await prisma.deal.update({
-          where: { id: deal.id },
-          data: { isBacklogged: true },
-        });
         result.created++;
       }
     } catch {

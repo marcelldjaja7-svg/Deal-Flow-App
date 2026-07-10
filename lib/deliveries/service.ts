@@ -1,14 +1,17 @@
 import prisma from "@/lib/prisma";
 import { DELIVERY_REQUIRED_PROGRESS } from "@/lib/deals/constants";
+import { assessSupplierRisk, type SupplierRiskItem } from "@/lib/deliveries/risk";
 
 export type DeliverySeverity = "overdue" | "due_this_week" | "due_next_week";
+
+export type { SupplierRiskItem };
 
 export async function listUpcomingDeliveries(windowDays = 14) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const windowEnd = new Date(today.getTime() + windowDays * 24 * 60 * 60 * 1000);
   const weekEnd = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const nextWeekEnd = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const stuckCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
   const deals = await prisma.deal.findMany({
     where: {
@@ -28,6 +31,16 @@ export async function listUpcomingDeliveries(windowDays = 14) {
       progress: true,
       dealTotal: true,
       currency: true,
+      supplierItems: {
+        select: {
+          id: true,
+          supplierName: true,
+          itemDescription: true,
+          status: true,
+          expectedDeliveryDate: true,
+          updatedAt: true,
+        },
+      },
     },
   });
 
@@ -42,6 +55,11 @@ export async function listUpcomingDeliveries(windowDays = 14) {
     const daysRemaining = Math.ceil(
       (end.getTime() - today.getTime()) / (24 * 60 * 60 * 1000),
     );
+
+    const supplierRisk = deal.supplierItems
+      .map((item) => assessSupplierRisk(item, end, stuckCutoff))
+      .filter((risk): risk is SupplierRiskItem => risk !== null);
+
     return {
       id: deal.id,
       companyName: deal.companyName,
@@ -54,6 +72,8 @@ export async function listUpcomingDeliveries(windowDays = 14) {
       currency: deal.currency,
       daysRemaining,
       severity: getSeverity(end),
+      supplierRisk,
+      atRisk: supplierRisk.length > 0,
     };
   });
 
@@ -61,6 +81,7 @@ export async function listUpcomingDeliveries(windowDays = 14) {
     overdue: items.filter((i) => i.severity === "overdue").length,
     dueThisWeek: items.filter((i) => i.severity === "due_this_week").length,
     dueNextWeek: items.filter((i) => i.severity === "due_next_week").length,
+    supplierAtRisk: items.filter((i) => i.atRisk).length,
   };
 
   return { items, summary, windowDays };

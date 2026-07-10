@@ -717,13 +717,16 @@ flowchart TB
 
 ## 7.6 Cross-Page Data Integration
 
+See **[TAB_INTEGRATION.md](./TAB_INTEGRATION.md)** for the full cross-tab consistency guide.
+
 | Flow | Behavior |
 |------|----------|
 | **Deals → Products** | Line items auto-create/link `ProductMaster` via `product_id`. Catalog fields (SKU, name, brand, category, currency) sync bidirectionally; qty/unit price stay deal-specific. |
-| **Deals → Suppliers** | Supplier pipeline items auto-create/link `SupplierMaster`. Deal form includes supplier allocation with optional line-item association. |
+| **Deals → Suppliers** | Supplier pipeline items auto-create/link `SupplierMaster`. Deal form includes supplier allocation with optional line-item association. Procurement state is derived on deal detail. |
 | **Deals → Customers** | Customer fields on deals aggregate to Customers page (grouped by company name). Deal form includes customer search/picker. |
-| **Deals ↔ Backlog** | Moving to backlog sets `is_backlogged` + creates `BacklogItem`. Promote/remove clears flag and logs activity. |
-| **Progress** | Single 6-stage `progress` field replaces redundant `status`. |
+| **Deals ↔ Backlog** | Moving to backlog sets `is_backlogged` + creates `BacklogItem` via single service path. Promote/remove clears flag and logs activity. Supplier quote may suggest promote. |
+| **Deals → Deliveries** | Deliveries filter on `progress` (not legacy status). Supplier ETA and stuck status contribute to delivery risk. |
+| **Progress** | Single 6-stage `progress` field replaces redundant `status`. Customer PO and supplier PO are kept distinct. |
 
 ---
 

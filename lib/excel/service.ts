@@ -75,6 +75,7 @@ export async function exportDealsToBuffer() {
         "Total Amount": deal.totalAmount,
         Progress: DEAL_PROGRESS_LABELS[deal.progress],
         "PO Number": deal.poNumber ?? "",
+        "Supplier PO Numbers": deal.supplierPoNumbers.join(", "),
         "Delivery Status": deal.deliveryStatus,
         "Delivery Start": deal.deliveryStart ?? "",
         "Delivery End": deal.deliveryEnd ?? "",

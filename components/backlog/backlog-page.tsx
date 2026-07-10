@@ -133,6 +133,11 @@ export function BacklogPage() {
                   </td>
                   <td className="px-4 py-3 capitalize text-[var(--color-text-secondary)]">
                     {item.reason.replace(/_/g, " ")}
+                    {item.reason === "waiting_quote" ? (
+                      <p className="mt-1 text-[11px] text-[var(--color-text-tertiary)]">
+                        Promote when supplier quotes arrive.
+                      </p>
+                    ) : null}
                   </td>
                   <td className={`px-4 py-3 capitalize font-medium ${priorityColor(item.priority)}`}>
                     {item.priority}

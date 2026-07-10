@@ -19,7 +19,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return jsonError("Failed to update line item", status, result.errors);
     }
 
-    return jsonOk({ data: result.data, deal: result.deal });
+    return jsonOk({ data: result.data, deal: result.deal, warnings: result.warnings });
   } catch (error) {
     console.error("PATCH /api/deals/[id]/line-items/[lineItemId] failed:", error);
     return jsonError("Failed to update line item", 500);
@@ -35,7 +35,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
       return jsonError("Failed to delete line item", 404, result.errors);
     }
 
-    return jsonOk({ deal: result.deal });
+    return jsonOk({ deal: result.deal, warnings: result.warnings });
   } catch (error) {
     console.error("DELETE /api/deals/[id]/line-items/[lineItemId] failed:", error);
     return jsonError("Failed to delete line item", 500);

@@ -12,6 +12,7 @@ import { StatusPill } from "@/components/shared/status-pill";
 import { SupplierStatusPill } from "@/components/shared/supplier-status-pill";
 import {
   BACKLOG_PRIORITY_OPTIONS,
+  BACKLOG_REASON_LABELS,
   BACKLOG_REASON_OPTIONS,
   DELIVERY_REQUIRED_PROGRESS,
   LOST_REASON_LABELS,
@@ -102,6 +103,9 @@ export function DealDetailPanel({
   const [backlogPriority, setBacklogPriority] = useState<BacklogPriority>("medium");
   const [backlogNotes, setBacklogNotes] = useState("");
   const [backlogFollowUp, setBacklogFollowUp] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [showPromotePrompt, setShowPromotePrompt] = useState(false);
+  const [showProgressPrompt, setShowProgressPrompt] = useState(false);
 
   const fetchDeal = useCallback(async () => {
     if (!dealId) return;
@@ -132,9 +136,53 @@ export function DealDetailPanel({
     }
   }, [open, dealId, fetchDeal, refreshKey]);
 
-  const applyDealUpdate = (updated: DealDetail) => {
+  const applyDealUpdate = (updated: DealDetail, extraNotice?: string) => {
     setDeal(updated);
+    if (extraNotice) setNotice(extraNotice);
     onUpdated();
+  };
+
+  const handlePromoteFromBacklog = async () => {
+    if (!deal?.backlog) return;
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/backlog/${deal.backlog.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "promote" }),
+      });
+      if (!response.ok) {
+        const json = await response.json();
+        setError(json.error ?? "Failed to promote from backlog");
+        return;
+      }
+      setShowPromotePrompt(false);
+      await fetchDeal();
+      onUpdated();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAdvanceToOnDelivery = async () => {
+    if (!deal) return;
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/deals/${deal.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ progress: "on_delivery" }),
+      });
+      if (!response.ok) {
+        setError("Failed to update deal progress");
+        return;
+      }
+      setShowProgressPrompt(false);
+      await fetchDeal();
+      onUpdated();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAddLineItem = async () => {
@@ -151,6 +199,9 @@ export function DealDetailPanel({
         setError(json.error ?? "Failed to add line item");
         return;
       }
+      if (json.warnings?.length) {
+        setNotice(json.warnings.join(" "));
+      }
       applyDealUpdate(json.deal as DealDetail);
       setLineItemForm(emptyLineItem);
       setShowLineForm(false);
@@ -166,7 +217,10 @@ export function DealDetailPanel({
       { method: "DELETE" },
     );
     const json = await response.json();
-    if (response.ok) applyDealUpdate(json.deal as DealDetail);
+    if (response.ok) {
+      if (json.warnings?.length) setNotice(json.warnings.join(" "));
+      applyDealUpdate(json.deal as DealDetail);
+    }
   };
 
   const handleAddSupplier = async () => {
@@ -205,7 +259,11 @@ export function DealDetailPanel({
       },
     );
     const json = await response.json();
-    if (response.ok) applyDealUpdate(json.deal as DealDetail);
+    if (response.ok) {
+      applyDealUpdate(json.deal as DealDetail);
+      if (json.suggestPromoteBacklog) setShowPromotePrompt(true);
+      if (json.suggestProgressOnDelivery) setShowProgressPrompt(true);
+    }
   };
 
   const handleDeleteSupplier = async (supplierId: string) => {
@@ -284,6 +342,11 @@ export function DealDetailPanel({
         <p className="text-sm text-[var(--color-danger)]">{error}</p>
       ) : deal ? (
         <div className="space-y-5">
+          {notice ? (
+            <p className="rounded-lg border border-[#f0d78c] bg-[#fff8e6] px-3 py-2 text-sm text-[#9a6700]">
+              {notice}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill kind="progress" value={deal.progress} />
             {deal.isBacklogged ? (
@@ -295,6 +358,52 @@ export function DealDetailPanel({
               {formatCurrency(deal.dealTotal, deal.currency)}
             </span>
           </div>
+
+          {deal.isBacklogged && deal.backlog ? (
+            <Section
+              title="Backlog"
+              action={
+                <Button size="sm" disabled={saving} onClick={handlePromoteFromBacklog}>
+                  Promote
+                </Button>
+              }
+            >
+              <div className="space-y-2">
+                <DetailRow
+                  label="Reason"
+                  value={BACKLOG_REASON_LABELS[deal.backlog.reason]}
+                />
+                <DetailRow
+                  label="Priority"
+                  value={
+                    BACKLOG_PRIORITY_OPTIONS.find(
+                      (option) => option.value === deal.backlog?.priority,
+                    )?.label ?? deal.backlog.priority
+                  }
+                />
+                <DetailRow
+                  label="Follow-up"
+                  value={formatDate(deal.backlog.followUpDate)}
+                />
+                {deal.backlog.notes ? (
+                  <DetailRow label="Notes" value={deal.backlog.notes} />
+                ) : null}
+              </div>
+            </Section>
+          ) : null}
+
+          <Section title="Commercial">
+            <div className="space-y-2">
+              <DetailRow label="Customer PO" value={deal.poNumber} />
+              {deal.supplierPoNumbers.length > 0 ? (
+                <DetailRow
+                  label="Supplier POs"
+                  value={deal.supplierPoNumbers.join(", ")}
+                />
+              ) : null}
+              <DetailRow label="Procurement" value={deal.procurementLabel} />
+            </div>
+          </Section>
 
           <Section title="Contact">
             <div className="space-y-2">
@@ -678,6 +787,48 @@ export function DealDetailPanel({
           </Button>
           <Button disabled={saving} onClick={handleMoveToBacklog}>
             Move to Backlog
+          </Button>
+        </div>
+      </div>
+    </Modal>
+
+    <Modal
+      open={showPromotePrompt}
+      title="Promote from backlog?"
+      onClose={() => setShowPromotePrompt(false)}
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-[var(--color-text-secondary)]">
+          A supplier quote was received while this deal was in backlog for
+          waiting on quotes. Promote it back to the active pipeline?
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setShowPromotePrompt(false)}>
+            Not now
+          </Button>
+          <Button disabled={saving} onClick={handlePromoteFromBacklog}>
+            Promote
+          </Button>
+        </div>
+      </div>
+    </Modal>
+
+    <Modal
+      open={showProgressPrompt}
+      title="Advance deal progress?"
+      onClose={() => setShowProgressPrompt(false)}
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-[var(--color-text-secondary)]">
+          A supplier item is now on delivery. Move deal progress to On
+          Delivery?
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setShowProgressPrompt(false)}>
+            Not now
+          </Button>
+          <Button disabled={saving} onClick={handleAdvanceToOnDelivery}>
+            Set On Delivery
           </Button>
         </div>
       </div>

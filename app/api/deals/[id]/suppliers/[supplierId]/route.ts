@@ -19,7 +19,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return jsonError("Failed to update supplier item", status, result.errors);
     }
 
-    return jsonOk({ data: result.data, deal: result.deal });
+    return jsonOk({
+      data: result.data,
+      deal: result.deal,
+      suggestPromoteBacklog: result.suggestPromoteBacklog,
+      suggestProgressOnDelivery: result.suggestProgressOnDelivery,
+    });
   } catch (error) {
     console.error("PATCH /api/deals/[id]/suppliers/[supplierId] failed:", error);
     return jsonError("Failed to update supplier item", 500);

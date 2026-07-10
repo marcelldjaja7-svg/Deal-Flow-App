@@ -1,5 +1,7 @@
 # Data Model
 
+Cross-tab consistency rules: [TAB_INTEGRATION.md](./TAB_INTEGRATION.md).
+
 ## 1. Entity Relationship Diagram
 
 ```mermaid
@@ -592,9 +594,8 @@ Single-sheet workbooks without named sheets are treated as **Deals**.
 | pic | required, max 255 chars | "PIC is required" |
 | contact_email | valid email format if provided | "Invalid email format" |
 | progress | valid enum value | "Invalid progress stage" |
-| status | valid enum value | "Invalid status" |
-| won_date | required if status = won | "Won date required for won deals" |
-| lost_reason | required if status = lost | "Lost reason required" |
+| won_date | required if progress ∈ order_received+ | "Won date required for won deals" |
+| lost_reason | required if progress = lost | "Lost reason required" |
 | delivery_start | required if progress ≥ order_received | "Delivery start date required" |
 | delivery_end | required if progress ≥ order_received | "Delivery end date required" |
 | delivery_end | ≥ delivery_start | "Delivery end must be after start" |
@@ -632,10 +633,12 @@ Single-sheet workbooks without named sheets are treated as **Deals**.
 
 | From | To | Additional Requirements |
 |------|----|-----------------------|
-| any open stage | order_received | Prompt for delivery period |
-| any open stage | won | Set won_date, require delivery period |
-| any open stage | lost | Require lost_reason |
-| any | completed | All line items should have totals |
+| any active pipeline stage | order_received | Prompt for delivery period |
+| any active pipeline stage | on_delivery | Typically after procurement starts |
+| any active pipeline stage | lost | Require lost_reason |
+| order_received+ | delivered | Delivery period should be complete |
+
+**Note:** There is no separate `status` field. Use `progress` only. See [TAB_INTEGRATION.md](./TAB_INTEGRATION.md).
 
 ---
 
@@ -727,21 +730,22 @@ $$ LANGUAGE plpgsql;
 ### 8.1 Dashboard KPIs
 
 ```sql
--- Open deals count and value
+-- Open pipeline deals (not backlogged, not closed)
 SELECT COUNT(*), COALESCE(SUM(deal_total), 0)
 FROM deals
-WHERE status = 'open' AND is_backlogged = FALSE;
+WHERE progress NOT IN ('delivered', 'lost')
+  AND is_backlogged = FALSE;
 
--- Won this month
+-- Won this month (order_received+ with won_date in current month)
 SELECT COUNT(*), COALESCE(SUM(deal_total), 0)
 FROM deals
-WHERE status = 'won'
+WHERE progress IN ('order_received', 'on_delivery', 'delivered')
   AND won_date >= DATE_TRUNC('month', CURRENT_DATE);
 
--- Win rate (90 days)
+-- Win rate (90 days) — closed outcomes only
 SELECT
-  COUNT(*) FILTER (WHERE status = 'won') * 100.0 /
-  NULLIF(COUNT(*) FILTER (WHERE status IN ('won', 'lost')), 0)
+  COUNT(*) FILTER (WHERE progress IN ('order_received', 'on_delivery', 'delivered')) * 100.0 /
+  NULLIF(COUNT(*) FILTER (WHERE progress IN ('order_received', 'on_delivery', 'delivered', 'lost')), 0)
 FROM deals
 WHERE updated_at >= CURRENT_DATE - INTERVAL '90 days';
 ```
@@ -751,9 +755,8 @@ WHERE updated_at >= CURRENT_DATE - INTERVAL '90 days';
 ```sql
 SELECT d.*, (d.delivery_end - CURRENT_DATE) AS days_remaining
 FROM deals d
-WHERE d.status = 'won'
+WHERE d.progress IN ('order_received', 'on_delivery')
   AND d.delivery_end IS NOT NULL
-  AND d.progress NOT IN ('completed', 'lost')
   AND d.delivery_end <= CURRENT_DATE + INTERVAL '14 days'
 ORDER BY d.delivery_end ASC;
 ```
@@ -773,10 +776,11 @@ ORDER BY days_in_status DESC;
 ```sql
 SELECT progress, COUNT(*), COALESCE(SUM(deal_total), 0)
 FROM deals
-WHERE status = 'open' AND is_backlogged = FALSE
+WHERE progress NOT IN ('delivered', 'lost')
+  AND is_backlogged = FALSE
 GROUP BY progress
 ORDER BY ARRAY_POSITION(
-  ARRAY['inquiry','quoting','negotiation','order_received','won','in_delivery'],
+  ARRAY['inquiry','quote','order_received','on_delivery'],
   progress
 );
 ```

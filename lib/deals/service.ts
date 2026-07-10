@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import {
   CLOSED_DEAL_PROGRESS,
   DEFAULT_DEAL_SORT,
+  ISSUED_SUPPLIER_STATUSES,
   SORTABLE_DEAL_FIELDS,
   WON_DEAL_PROGRESS,
 } from "./constants";
@@ -280,6 +281,22 @@ export async function deleteDeal(id: string) {
   const existing = await prisma.deal.findUnique({ where: { id } });
   if (!existing) {
     return { success: false as const, errors: { general: "Deal not found" } };
+  }
+
+  const issuedSupplierCount = await prisma.supplierPipelineItem.count({
+    where: {
+      dealId: id,
+      status: { in: ISSUED_SUPPLIER_STATUSES },
+    },
+  });
+
+  if (issuedSupplierCount > 0) {
+    return {
+      success: false as const,
+      errors: {
+        general: "Deal has issued supplier POs. Resolve or reassign suppliers before deleting.",
+      },
+    };
   }
 
   await prisma.deal.delete({ where: { id } });

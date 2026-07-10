@@ -1,5 +1,7 @@
 import type {
   ActivityActionType,
+  BacklogPriority,
+  BacklogReason,
   Deal,
   DealLineItem,
   DealProgress,
@@ -11,6 +13,7 @@ import type {
 
 import type { SortableDealField } from "./constants";
 import { getDeliveryStatusLabel } from "./delivery-status";
+import type { ProcurementState } from "./procurement";
 
 export type DealLineItemSummary = {
   id: string | null;
@@ -38,6 +41,7 @@ export type DealListItem = {
   deliveryNotes: string | null;
   dealTotal: number;
   poNumber: string | null;
+  supplierPoNumbers: string[];
   qty: number;
   amount: number;
   totalAmount: number;
@@ -191,10 +195,27 @@ export type ActivityDto = {
   createdAt: string;
 };
 
+export type BacklogSummary = {
+  id: string;
+  reason: BacklogReason;
+  priority: BacklogPriority;
+  followUpDate: string | null;
+  notes: string | null;
+} | null;
+
 export type DealDetail = Omit<DealListItem, "lineItems"> & {
   lineItems: LineItemDto[];
   supplierItems: SupplierItemDto[];
   activities: ActivityDto[];
+  backlog: BacklogSummary;
+  procurementState: ProcurementState;
+  procurementLabel: string;
+};
+
+export type DealMutationHints = {
+  suggestPromoteBacklog?: boolean;
+  suggestProgressOnDelivery?: boolean;
+  warnings?: string[];
 };
 
 export type ProductCatalogFields = Pick<

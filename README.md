@@ -33,7 +33,8 @@ The UI blends enterprise information density (SAP Fiori) with consumer-grade cla
 | Supplier pipeline | `/suppliers` | Global procurement items with status filters |
 | Backlog | `/backlog` | Queue, promote, remove |
 | Deliveries | `/deliveries` | Severity bands, 7/14/30-day window |
-| Settings | `/settings` | Multi-sheet Excel import/export, email recipients, LAN access guide |
+| Analytics | `/analytics` | Pipeline velocity, win/loss, backlog aging, supplier scorecard, PDF export |
+| Settings | `/settings` | Multi-sheet Excel, email + WhatsApp reports, LAN/mobile guide |
 
 ### Deals table columns (Excel-aligned)
 
@@ -164,7 +165,7 @@ See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for full integration details.
 |-------|-------|--------|
 | **MVP** | Core tracker with master data, analytics dashboard, XLSX, email reports | **Complete** |
 | **v1.1** | Cloud Excel sync, scheduled email summaries | Planned |
-| **v1.2** | WhatsApp, full analytics page, saved views, PDF export | Planned |
+| **v1.2** | WhatsApp, analytics page, saved views, PDF export | **Complete** |
 | **v2** | Multi-user, roles, audit trail, attachments | Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed feature lists per phase.

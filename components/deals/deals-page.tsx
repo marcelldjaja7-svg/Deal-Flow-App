@@ -11,6 +11,7 @@ import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
 import { Modal } from "@/components/shared/modal";
 import { Select } from "@/components/shared/select";
+import { ShortcutHelpModal } from "@/components/shared/shortcut-help-modal";
 import { StatusPill } from "@/components/shared/status-pill";
 import {
   DEAL_PROGRESS_OPTIONS,
@@ -44,6 +45,10 @@ export function DealsPage({ initialData }: DealsPageProps) {
     () => searchParams.get("deal"),
   );
   const [detailRefreshKey, setDetailRefreshKey] = useState(0);
+  const [savedViews, setSavedViews] = useState<
+    { id: string; name: string; filters: Record<string, string>; sort: { field: string; order: string } }[]
+  >([]);
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
 
   const queryString = searchParams.toString();
 
@@ -111,6 +116,12 @@ export function DealsPage({ initialData }: DealsPageProps) {
     void fetchDeals();
   }, [fetchDeals, queryString]);
 
+  useEffect(() => {
+    void fetch("/api/saved-views?entityType=deals")
+      .then((r) => r.json())
+      .then((json) => setSavedViews(json.data ?? []));
+  }, []);
+
   const toggleSort = (field: (typeof SORTABLE_DEAL_FIELDS)[number]) => {
     const isCurrent = filters.sort === field;
     const nextOrder = isCurrent && filters.order === "asc" ? "desc" : "asc";
@@ -143,6 +154,72 @@ export function DealsPage({ initialData }: DealsPageProps) {
     setFormErrors({});
     setModalMode("edit");
   };
+
+  const applySavedView = (view: (typeof savedViews)[number]) => {
+    updateParams({
+      page: "1",
+      search: view.filters.search ?? null,
+      progress: view.filters.progress ?? null,
+      status: view.filters.status ?? null,
+      sort: view.sort.field,
+      order: view.sort.order,
+    });
+  };
+
+  const saveCurrentView = async () => {
+    const name = window.prompt("Name for this saved view:");
+    if (!name?.trim()) return;
+    const response = await fetch("/api/saved-views", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: name.trim(),
+        entityType: "deals",
+        filters: {
+          search: filters.search,
+          progress: filters.progress,
+          status: filters.status,
+        },
+        sort: { field: filters.sort, order: filters.order },
+      }),
+    });
+    if (response.ok) {
+      const json = await response.json();
+      setSavedViews((current) => [...current, json.data]);
+      setMessage(`Saved view "${name}".`);
+    }
+  };
+
+  const deleteSavedView = async (id: string) => {
+    await fetch(`/api/saved-views/${id}`, { method: "DELETE" });
+    setSavedViews((current) => current.filter((v) => v.id !== id));
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (event.key === "?" || (event.shiftKey && event.key === "/")) {
+        event.preventDefault();
+        setShortcutHelpOpen(true);
+      }
+      if (event.key === "Escape") {
+        setModalMode(null);
+        closeDetailPanel();
+        setShortcutHelpOpen(false);
+      }
+      if (event.key === "n" || event.key === "N") {
+        event.preventDefault();
+        openCreateModal();
+      }
+      if ((event.key === "e" || event.key === "E") && selectedIds.length === 1) {
+        const deal = data.data.find((d) => d.id === selectedIds[0]);
+        if (deal) openEditModal(deal);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   const closeModal = () => {
     setModalMode(null);
@@ -309,6 +386,47 @@ export function DealsPage({ initialData }: DealsPageProps) {
       ) : null}
 
       <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+        {savedViews.length > 0 ? (
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-[var(--color-text-tertiary)]">
+              Saved views:
+            </span>
+            {savedViews.map((view) => (
+              <span key={view.id} className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  className="rounded-md bg-[var(--color-bg-secondary)] px-2 py-1 text-xs font-medium hover:bg-[var(--color-bg-tertiary)]"
+                  onClick={() => applySavedView(view)}
+                >
+                  {view.name}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${view.name}`}
+                  className="text-xs text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)]"
+                  onClick={() => void deleteSavedView(view.id)}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <Button size="sm" variant="ghost" onClick={() => void saveCurrentView()}>
+              Save current
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setShortcutHelpOpen(true)}>
+              Shortcuts (?)
+            </Button>
+          </div>
+        ) : (
+          <div className="mb-4 flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => void saveCurrentView()}>
+              Save view
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setShortcutHelpOpen(true)}>
+              Shortcuts (?)
+            </Button>
+          </div>
+        )}
         <div className="grid gap-3 md:grid-cols-4">
           <Input
             label="Search"
@@ -651,6 +769,11 @@ export function DealsPage({ initialData }: DealsPageProps) {
           onSubmit={handleSubmit}
         />
       </Modal>
+
+      <ShortcutHelpModal
+        open={shortcutHelpOpen}
+        onClose={() => setShortcutHelpOpen(false)}
+      />
     </div>
   );
 }

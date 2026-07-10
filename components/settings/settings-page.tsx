@@ -8,6 +8,8 @@ import { Input } from "@/components/shared/input";
 type NotificationSettings = {
   emailEnabled: boolean;
   emailRecipients: string;
+  whatsappEnabled: boolean;
+  whatsappNumber: string;
   summaryTime: string;
   timezone: string;
 };
@@ -45,11 +47,14 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<NotificationSettings>({
     emailEnabled: true,
     emailRecipients: "",
+    whatsappEnabled: false,
+    whatsappNumber: "",
     summaryTime: "08:00",
     timezone: "UTC",
   });
   const [savingSettings, setSavingSettings] = useState(false);
   const [sendingReport, setSendingReport] = useState(false);
+  const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
 
   const loadSettings = useCallback(async () => {
     const response = await fetch("/api/settings/notifications");
@@ -137,6 +142,25 @@ export function SettingsPage() {
     preview.document.close();
   };
 
+  const handleSendWhatsApp = async () => {
+    setSendingWhatsApp(true);
+    setMessage(null);
+    const response = await fetch("/api/reports/whatsapp", { method: "POST" });
+    const json = await response.json();
+    setSendingWhatsApp(false);
+    if (!response.ok) {
+      setMessage(json.error ?? "Failed to send WhatsApp summary");
+      return;
+    }
+    setMessage(json.message ?? "WhatsApp summary sent.");
+  };
+
+  const handlePreviewWhatsApp = async () => {
+    const response = await fetch("/api/reports/whatsapp");
+    const json = await response.json();
+    window.alert(json.message ?? "Unable to load preview.");
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -212,6 +236,49 @@ export function SettingsPage() {
           </div>
           <p className="text-xs text-[var(--color-text-tertiary)]">
             Requires <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> in your environment.
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+        <h2 className="text-base font-semibold">WhatsApp Summary</h2>
+        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+          Send a plain-text pipeline summary via Twilio WhatsApp.
+        </p>
+        <div className="mt-4 space-y-4">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              checked={settings.whatsappEnabled}
+              onChange={(event) =>
+                setSettings({ ...settings, whatsappEnabled: event.target.checked })
+              }
+              type="checkbox"
+            />
+            Enable WhatsApp summaries
+          </label>
+          <Input
+            label="WhatsApp number (E.164)"
+            placeholder="+6591234567"
+            value={settings.whatsappNumber}
+            onChange={(event) =>
+              setSettings({ ...settings, whatsappNumber: event.target.value })
+            }
+          />
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="secondary"
+              disabled={sendingWhatsApp}
+              onClick={handleSendWhatsApp}
+            >
+              {sendingWhatsApp ? "Sending..." : "Send Test Summary"}
+            </Button>
+            <Button variant="ghost" onClick={handlePreviewWhatsApp}>
+              Preview Message
+            </Button>
+          </div>
+          <p className="text-xs text-[var(--color-text-tertiary)]">
+            Requires <code>TWILIO_ACCOUNT_SID</code>, <code>TWILIO_AUTH_TOKEN</code>, and{" "}
+            <code>TWILIO_WHATSAPP_FROM</code> in your environment.
           </p>
         </div>
       </div>

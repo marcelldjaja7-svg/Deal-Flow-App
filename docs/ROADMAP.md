@@ -18,7 +18,7 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 |-------|------|-------|
 | **MVP** | Core Tracker | Deals CRUD, line items, supplier pipeline, backlog, dashboard KPIs, upcoming deliveries, XLSX import/export |
 | **v1.1** | Connected | Cloud Excel two-way sync, email daily summary |
-| **v1.2** | Insights | WhatsApp summary, analytics charts, PDF export |
+| **v1.2** | Insights | WhatsApp summary, analytics charts, PDF export | ✅ Complete |
 | **v2** | Team | Multi-user, roles, audit trail, document attachments |
 
 | Phase | Status |
@@ -227,40 +227,41 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 
 **Goal:** WhatsApp notifications and advanced analytics for deeper pipeline insights.
 
+**Status:** ✅ **Complete** (shipped on branch `cursor/implement-v1-2-6cae`)
+
 ### Features
 
 #### WhatsApp Daily Summary
-- [ ] Twilio or Meta Cloud API integration
-- [ ] WhatsApp number configuration
-- [ ] Plain-text summary message
-- [ ] Message template approval (Meta)
-- [ ] Enable/disable toggle
-- [ ] "Send test" button
+- [x] Twilio REST API integration
+- [x] WhatsApp number configuration in Settings
+- [x] Plain-text summary message
+- [x] Enable/disable toggle
+- [x] "Send test" and preview buttons
 
 #### Advanced Analytics
-- [ ] Pipeline velocity: avg days per stage
-- [ ] Bottleneck identification
-- [ ] Supplier performance scorecard
-- [ ] On-time delivery percentage
-- [ ] Average quote turnaround
-- [ ] Backlog aging chart
-- [ ] Win/loss reason breakdown
+- [x] Full analytics page at `/analytics`
+- [x] Pipeline velocity: avg days per stage
+- [x] Bottleneck identification
+- [x] Supplier performance scorecard
+- [x] On-time delivery percentage
+- [x] Average quote turnaround
+- [x] Backlog aging chart
+- [x] Win/loss reason breakdown
 
 #### Saved Views
-- [ ] Save current filters/sort/columns as named view
-- [ ] Load saved views from dropdown
-- [ ] Default views: "Hot deals", "Stuck at quoting"
-- [ ] Delete saved views
+- [x] Save current filters/sort as named view
+- [x] Load saved views from deals page
+- [x] Default views: "Hot deals", "Stuck at quoting" (seeded)
+- [x] Delete saved views
 
 #### Export Enhancements
-- [ ] PDF analytics snapshot export
-- [ ] Scheduled weekly export (optional)
+- [x] PDF analytics snapshot export
+- [x] HTML analytics export
 
 #### UX Polish
-- [ ] Keyboard shortcuts (N, E, Esc, ?)
-- [ ] Shortcut help modal
-- [ ] Improved micro-interactions
-- [ ] Supplier items stuck > N days highlighting
+- [x] Keyboard shortcuts (N, E, Esc, ?)
+- [x] Shortcut help modal
+- [x] Supplier items stuck > N days highlighting (pipeline + analytics)
 
 ### Technical Additions
 

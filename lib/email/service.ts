@@ -129,6 +129,8 @@ export async function getNotificationSettings() {
     return {
       emailEnabled: true,
       emailRecipients: "",
+      whatsappEnabled: false,
+      whatsappNumber: "",
       summaryTime: "08:00",
       timezone: "UTC",
     };
@@ -137,6 +139,8 @@ export async function getNotificationSettings() {
   return {
     emailEnabled: settings.emailEnabled,
     emailRecipients: settings.emailRecipients ?? "",
+    whatsappEnabled: settings.whatsappEnabled,
+    whatsappNumber: settings.whatsappNumber ?? "",
     summaryTime: settings.summaryTime,
     timezone: settings.timezone,
   };
@@ -145,6 +149,8 @@ export async function getNotificationSettings() {
 export async function updateNotificationSettings(input: {
   emailEnabled?: boolean;
   emailRecipients?: string;
+  whatsappEnabled?: boolean;
+  whatsappNumber?: string;
   summaryTime?: string;
   timezone?: string;
 }) {
@@ -159,6 +165,11 @@ export async function updateNotificationSettings(input: {
           input.emailRecipients !== undefined
             ? input.emailRecipients
             : existing.emailRecipients,
+        whatsappEnabled: input.whatsappEnabled ?? existing.whatsappEnabled,
+        whatsappNumber:
+          input.whatsappNumber !== undefined
+            ? input.whatsappNumber
+            : existing.whatsappNumber,
         summaryTime: input.summaryTime ?? existing.summaryTime,
         timezone: input.timezone ?? existing.timezone,
       },
@@ -166,6 +177,8 @@ export async function updateNotificationSettings(input: {
     return {
       emailEnabled: updated.emailEnabled,
       emailRecipients: updated.emailRecipients ?? "",
+      whatsappEnabled: updated.whatsappEnabled,
+      whatsappNumber: updated.whatsappNumber ?? "",
       summaryTime: updated.summaryTime,
       timezone: updated.timezone,
     };
@@ -175,6 +188,8 @@ export async function updateNotificationSettings(input: {
     data: {
       emailEnabled: input.emailEnabled ?? true,
       emailRecipients: input.emailRecipients ?? "",
+      whatsappEnabled: input.whatsappEnabled ?? false,
+      whatsappNumber: input.whatsappNumber ?? "",
       summaryTime: input.summaryTime ?? "08:00",
       timezone: input.timezone ?? "UTC",
     },
@@ -183,6 +198,8 @@ export async function updateNotificationSettings(input: {
   return {
     emailEnabled: created.emailEnabled,
     emailRecipients: created.emailRecipients ?? "",
+    whatsappEnabled: created.whatsappEnabled,
+    whatsappNumber: created.whatsappNumber ?? "",
     summaryTime: created.summaryTime,
     timezone: created.timezone,
   };

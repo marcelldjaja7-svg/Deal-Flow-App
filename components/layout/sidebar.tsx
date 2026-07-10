@@ -18,6 +18,7 @@ type NavItem = {
   icon:
     | "dashboard"
     | "deals"
+    | "analytics"
     | "customers"
     | "products"
     | "supplier-directory"
@@ -31,6 +32,7 @@ type NavItem = {
 const operationsNav: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
   { href: "/deals", label: "Deals", icon: "deals" },
+  { href: "/analytics", label: "Analytics", icon: "analytics" },
 ];
 
 const masterDataNav: NavItem[] = [

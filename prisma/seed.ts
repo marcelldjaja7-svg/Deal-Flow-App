@@ -1,7 +1,10 @@
 import "dotenv/config";
+import { seedDefaultSavedViews } from "../lib/saved-views/service";
 import prisma from "../lib/prisma";
 
 async function main() {
+  await seedDefaultSavedViews();
+
   const existingSettings = await prisma.notificationSettings.findFirst();
 
   if (!existingSettings) {

@@ -155,9 +155,15 @@ Tracks procurement status for items sourced from suppliers, linked to a deal or 
 
 **Status flow:**
 
+```mermaid
+stateDiagram-v2
+    direction LR
+    WaitingQuote --> POIssued: quote received
+    POIssued --> OnDelivery: shipped
+    OnDelivery --> Delivered: received
 ```
-waiting_quote → po_issued → on_delivery → delivered
-```
+
+Enum values: `waiting_quote` | `po_issued` | `on_delivery` | `delivered`
 
 **Auto-date capture:** When status changes, prompt to set relevant date (`quote_received_date`, `po_issued_date`, `expected_delivery_date`, `actual_delivery_date`).
 
@@ -502,7 +508,15 @@ These features elevate the app beyond basic Excel replacement.
 - Warning modal: "Similar deal exists: [Company] — [Inquiry snippet]" with link to existing deal
 - User can proceed or cancel
 
-### 4.4 Win/Loss Reason Codes
+### 4.4 Currency & Tax Fields
+
+- `currency` field on deals and line items (ISO 4217 code; default from user settings)
+- `unit_price`, `tax_percent`, `amount`, and `total_amount` on line items
+- `deal_total` computed as sum of line item totals
+- Display currency symbol in tables and KPI cards per deal currency
+- Future v2: multi-currency conversion and reporting
+
+### 4.5 Win/Loss Reason Codes
 
 | Code | Label |
 |------|-------|
@@ -516,31 +530,31 @@ These features elevate the app beyond basic Excel replacement.
 
 Required when `status = lost`. Used in analytics win/loss breakdown.
 
-### 4.5 Pipeline Velocity
+### 4.6 Pipeline Velocity
 
 - Track `entered_stage_at` per progress transition
 - Analytics: average days in each stage
 - Bottleneck report: stage with highest average dwell time
 - Deal card shows "X days in [stage]"
 
-### 4.6 Supplier Performance Scorecard
+### 4.7 Supplier Performance Scorecard
 
 - Per supplier: on-time delivery %, average quote turnaround days, total POs
 - Accessible from Analytics page and supplier name click in pipeline
 
-### 4.7 Audit Log
+### 4.8 Audit Log
 
 - Every mutation logged: entity, field, old value, new value, timestamp, actor (user ID when multi-user)
 - Viewable in deal activity timeline
 - Global audit log in Settings (v2)
 
-### 4.8 Saved Views & Filters
+### 4.9 Saved Views & Filters
 
 - Save current filter/sort/column config as named view
 - Examples: "Hot deals", "Stuck at quoting", "High value open"
 - Access from deals page dropdown
 
-### 4.9 Keyboard Shortcuts
+### 4.10 Keyboard Shortcuts
 
 | Shortcut | Action |
 |----------|--------|
@@ -550,12 +564,12 @@ Required when `status = lost`. Used in analytics win/loss breakdown.
 | `Esc` | Close panel/modal |
 | `?` | Show shortcut help |
 
-### 4.10 Dark Mode
+### 4.11 Dark Mode
 
 - Toggle in Settings or system preference detection
 - Full theme support per Design System tokens
 
-### 4.11 Data Export
+### 4.12 Data Export
 
 - Full pipeline export to XLSX matching Excel layout
 - Include line items as additional sheet
@@ -580,7 +594,28 @@ Required when `status = lost`. Used in analytics win/loss breakdown.
 | Analytics | `/analytics` | Full analytics page *(v1.2 — not in MVP)* |
 | Settings | `/settings` | Excel import/export, email reports, preferences |
 
-### 5.2 Settings Sub-Sections
+### 5.2 Information Architecture Diagram
+
+```mermaid
+flowchart TB
+    subgraph nav [Primary Navigation]
+        Dashboard
+        Deals
+        Suppliers
+        Backlog
+        Deliveries
+        Analytics
+        Settings
+    end
+    Deals --> DealDetail
+    DealDetail --> LineItems
+    DealDetail --> SupplierPipeline
+    DealDetail --> DeliveryPeriod
+    Settings --> ExcelSync
+    Settings --> Notifications
+```
+
+### 5.3 Settings Sub-Sections
 
 - **General:** Timezone, currency, date format
 - **Excel Sync:** Connection, column mapping, sync now, sync log

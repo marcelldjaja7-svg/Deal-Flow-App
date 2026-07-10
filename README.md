@@ -1,8 +1,10 @@
-# Deal Flow
+# Deal Flow — ERP Sales & Deals Tracker
 
 A professional web application for tracking sales pipelines, managing deals, monitoring supplier procurement, and analyzing deal flow — with seamless Excel integration.
 
 **Repository:** [github.com/marcelldjaja7-svg/Deal-Flow-App](https://github.com/marcelldjaja7-svg/Deal-Flow-App)
+
+This repository includes a structured **instruction document set** that Cursor (or any developer) can follow to build and extend the app. The docs define product requirements, UI specifications, data model, integrations, and phased delivery — with full prose, acceptance criteria, and tables.
 
 ## Overview
 
@@ -46,7 +48,9 @@ Company Name · PIC · Contact Tel · Contact Email · Project Location · Inqui
 | [Integrations](docs/INTEGRATIONS.md) | Excel sync, email reports, WhatsApp, and scheduled jobs |
 | [Roadmap](docs/ROADMAP.md) | Phased delivery plan: MVP ✅ → v1.1 → v1.2 → v2 |
 
-## Tech Stack (Implemented)
+## Tech Stack
+
+**Implemented:**
 
 | Layer | Technology |
 |-------|------------|
@@ -57,6 +61,8 @@ Company Name · PIC · Contact Tel · Contact Email · Project Location · Inqui
 | ORM | Prisma 7 with `@prisma/adapter-better-sqlite3` |
 | Excel | SheetJS (`xlsx`) for import/export |
 | Email | Resend API (on-demand pipeline reports) |
+
+**Suggested stack (non-binding, from original spec):** Next.js or React + Node API, PostgreSQL or SQLite, Tailwind + shadcn/ui for design system speed.
 
 ## Getting Started
 
@@ -152,15 +158,27 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed feature lists per phase.
 
 ## Using These Instructions with Cursor
 
-Reference docs when extending the app:
+Attach the relevant docs as context when building features:
 
 ```
+@docs/PRODUCT_REQUIREMENTS.md
+Implement the backlog promote workflow per acceptance criteria.
+
+@docs/DESIGN_SYSTEM.md @docs/DATA_MODEL.md
+Build the deal detail slide-over with line items and supplier pipeline.
+
+@docs/INTEGRATIONS.md
+Add cloud Excel two-way sync with Microsoft Graph OAuth.
+
 @docs/ROADMAP.md
-Implement v1.1 cloud Excel sync per the integrations spec.
-
-@docs/PRODUCT_REQUIREMENTS.md @docs/DESIGN_SYSTEM.md
-Add the full analytics page at /analytics.
+Pick the next v1.1 sprint items and implement in order.
 ```
+
+### Key assumptions (from spec)
+
+- **Excel:** Cloud two-way sync (Microsoft Graph for OneDrive/SharePoint) as primary path; XLSX import/export as fallback
+- **Users:** Single-user first; team mode (roles, audit trail) in v2
+- **Notifications:** Email via Resend/SendGrid; WhatsApp via Twilio or Meta Cloud API (business verification required)
 
 ## License
 

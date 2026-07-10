@@ -14,12 +14,19 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 
 ## Phase Summary
 
-| Phase | Name | Focus | Status |
-|-------|------|-------|--------|
-| **MVP** | Core Tracker | Replace Excel for daily use | ✅ Complete |
-| **v1.1** | Connected | Excel sync + scheduled email | Planned |
-| **v1.2** | Insights | WhatsApp + advanced analytics | Planned |
-| **v2** | Team | Collaboration | Multi-user, roles, audit trail, document attachments |
+| Phase | Name | Focus |
+|-------|------|-------|
+| **MVP** | Core Tracker | Deals CRUD, line items, supplier pipeline, backlog, dashboard KPIs, upcoming deliveries, XLSX import/export |
+| **v1.1** | Connected | Cloud Excel two-way sync, email daily summary |
+| **v1.2** | Insights | WhatsApp summary, analytics charts, PDF export |
+| **v2** | Team | Multi-user, roles, audit trail, document attachments |
+
+| Phase | Status |
+|-------|--------|
+| **MVP** | ✅ Complete |
+| **v1.1** | Planned |
+| **v1.2** | Planned |
+| **v2** | Planned |
 
 ---
 
@@ -422,19 +429,14 @@ flowchart LR
 
 ## Getting Started
 
-The **MVP is complete** and documented on branch `cursor/build-mvp-app-6cae`. To run locally, see the [README](../README.md).
-
-For **v1.1+** work:
+To begin implementation:
 
 1. Review [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) for feature details and acceptance criteria
 2. Review [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for UI specifications
 3. Review [DATA_MODEL.md](DATA_MODEL.md) for schema and migrations
-4. Review [INTEGRATIONS.md](INTEGRATIONS.md) for Excel sync, email, and WhatsApp specs
-5. Pick the next phase from the tables above and implement against the documented API/data model
-6. Use Cursor with these docs as context for AI-assisted development
+4. Review [INTEGRATIONS.md](INTEGRATIONS.md) for Excel, email, WhatsApp, and cron specs
+5. Pick features from the phase tables above; use Cursor with these docs as context
 
-**Suggested next sprint (v1.1):**
-1. Cloud Excel two-way sync (Microsoft Graph OAuth + conflict UI)
-2. Scheduled daily email summary (cron + notification settings)
-3. Import column mapping UI
-4. Duplicate detection on deal create
+### Implementation note
+
+When building, prefer a **component library** (e.g. shadcn/ui + TanStack Table + Recharts) to hit the professional UI bar quickly while following [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).

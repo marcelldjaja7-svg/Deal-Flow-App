@@ -9,6 +9,15 @@ This document specifies integration requirements for:
 3. **WhatsApp notifications** — daily pipeline summary (text)
 4. **Scheduled jobs** — cron-based daily summary generation
 
+### Plan Assumptions
+
+| Area | Assumption |
+|------|------------|
+| **Excel** | Cloud two-way sync via Microsoft Graph (OneDrive/SharePoint) as primary; CSV/XLSX import-export as fallback |
+| **Email** | Transactional provider (SendGrid, Resend, or similar) |
+| **WhatsApp** | Twilio WhatsApp Business API or Meta Cloud API — requires business verification; document constraint for proactive messages |
+| **Users** | Single-user initially; notification settings stored per deployment |
+
 ### Implementation Status (MVP)
 
 | Integration | MVP Status | Notes |

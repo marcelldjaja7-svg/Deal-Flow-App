@@ -1,4 +1,4 @@
-# Product Requirements — ERP Sales & Deals Tracker
+# Product Requirements — Deal Flow (ERP Sales & Deals Tracker)
 
 ## 1. Overview
 
@@ -570,13 +570,15 @@ Required when `status = lost`. Used in analytics win/loss breakdown.
 
 | Nav Item | Route | Description |
 |----------|-------|-------------|
-| Dashboard | `/` | KPIs, charts, widgets |
-| Deals | `/deals` | Table and kanban views |
-| Suppliers | `/suppliers` | Global supplier pipeline |
+| Dashboard | `/` | KPIs, charts, widgets, email report |
+| Deals | `/deals` | Excel-aligned table and kanban views |
+| **Master Data → Customers** | `/customers` | Customer directory with orders received rollups |
+| **Master Data → Suppliers** | `/supplier-directory` | Supplier contacts with orders given rollups |
+| Supplier Pipeline | `/suppliers` | Global procurement pipeline items |
 | Backlog | `/backlog` | Blocked/deprioritized deals |
 | Deliveries | `/deliveries` | Upcoming and overdue deliveries |
-| Analytics | `/analytics` | Full analytics page |
-| Settings | `/settings` | Excel, notifications, preferences |
+| Analytics | `/analytics` | Full analytics page *(v1.2 — not in MVP)* |
+| Settings | `/settings` | Excel import/export, email reports, preferences |
 
 ### 5.2 Settings Sub-Sections
 
@@ -624,18 +626,22 @@ Required when `status = lost`. Used in analytics win/loss breakdown.
 
 ## 7. Acceptance Criteria Summary
 
-### MVP (Phase 1)
+### MVP (Phase 1) — ✅ Complete
 
-- [ ] CRUD for deals with all core fields
-- [ ] Line items with auto-calculated totals
-- [ ] Supplier pipeline per deal and global view
-- [ ] Backlog add/promote/remove
-- [ ] Dashboard with KPI cards and upcoming deliveries widget
-- [ ] Deliveries view with severity bands
-- [ ] XLSX import and export with default column mapping
-- [ ] Deal table and kanban views
-- [ ] Deal detail slide-over panel
-- [ ] Basic search by company name
+- [x] CRUD for deals with all core fields (including PO number)
+- [x] Line items with auto-calculated totals
+- [x] Supplier pipeline per deal and global view
+- [x] Supplier and customer master data with order rollups
+- [x] Backlog add/promote/remove
+- [x] Dashboard with KPI cards, analytics widgets, and upcoming deliveries
+- [x] Deliveries view with severity bands
+- [x] XLSX import and export with default column mapping
+- [x] Deal table (Excel columns) and kanban views
+- [x] Deal detail slide-over panel
+- [x] Search by company, PIC, brand, inquiry
+- [x] On-demand email pipeline report (Resend)
+
+**Deferred from MVP (see v1.1 / v1.2):** import column mapping UI, scheduled daily email, `/analytics` page, saved views.
 
 ### v1.1
 

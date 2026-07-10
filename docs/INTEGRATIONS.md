@@ -5,9 +5,21 @@
 This document specifies integration requirements for:
 
 1. **Excel sync** — import, export, and cloud two-way sync
-2. **Email notifications** — daily pipeline summary
+2. **Email notifications** — pipeline reports and daily summary
 3. **WhatsApp notifications** — daily pipeline summary (text)
 4. **Scheduled jobs** — cron-based daily summary generation
+
+### Implementation Status (MVP)
+
+| Integration | MVP Status | Notes |
+|-------------|------------|-------|
+| XLSX Import | ✅ Shipped | `POST /api/excel/import`, default column mapping |
+| XLSX Export | ✅ Shipped | `GET /api/excel/export`, deals + line items sheets |
+| On-demand email report | ✅ Shipped | `POST /api/reports/email` via Resend |
+| Email settings UI | ✅ Shipped | `/settings`, `PATCH /api/settings/notifications` |
+| Cloud Excel sync | Planned v1.1 | OneDrive/SharePoint via Microsoft Graph |
+| Scheduled daily email | Planned v1.1 | Cron at `notification_settings.summary_time` |
+| WhatsApp summary | Planned v1.2 | Twilio or Meta Cloud API |
 
 ---
 
@@ -301,7 +313,31 @@ TOKEN_ENCRYPTION_KEY=32-byte-hex-key
 
 **Recommendation:** Resend for simplicity, SendGrid for enterprise.
 
-### 3.2 Daily Summary Email
+### 3.1 On-Demand Pipeline Report (MVP — Implemented)
+
+Users can send a pipeline report immediately from the Dashboard (**Email Report** button) or Settings (**Send Report Now**).
+
+**API:**
+
+```
+GET  /api/reports/email   → JSON { html, generatedAt } for preview
+POST /api/reports/email   → Sends HTML report to configured recipients
+GET  /api/settings/notifications
+PATCH /api/settings/notifications
+```
+
+**Report contents:** KPI summary, pipeline funnel, customer master data (orders received), supplier master data (orders given), link to dashboard.
+
+**Environment:**
+
+```env
+RESEND_API_KEY=re_xxxx
+EMAIL_FROM=summary@yourdomain.com
+```
+
+Delivery is logged in `notification_logs`.
+
+### 3.2 Daily Summary Email (v1.1 — Planned)
 
 #### Schedule
 

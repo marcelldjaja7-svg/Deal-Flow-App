@@ -27,6 +27,7 @@ erDiagram
         date delivery_end
         text delivery_notes
         decimal deal_total
+        string po_number
         string currency
         date next_action_date
         text next_action_note
@@ -69,6 +70,21 @@ erDiagram
         decimal qty
         decimal amount
         string currency
+        text notes
+        datetime created_at
+        datetime updated_at
+    }
+
+    SupplierMaster {
+        uuid id PK
+        string company_name
+        string pic
+        string contact_tel
+        string contact_email
+        string location
+        text inquiry
+        string brand
+        enum progress
         text notes
         datetime created_at
         datetime updated_at
@@ -478,10 +494,17 @@ WHERE resolved_at IS NULL
 | PIC | deals | pic | trim |
 | Contact Tel | deals | contact_tel | trim |
 | Contact Email | deals | contact_email | lowercase, trim |
-| Location | deals | location | trim |
+| Project Location | deals | location | trim |
+| Location | deals | location | trim (alias) |
 | Inquiry | deals | inquiry | trim |
 | Brand | deals | brand | trim |
 | Progress | deals | progress | map_to_enum (see §5.3) |
+| Deal Status | deals | status | map_to_enum |
+| PO Number | deals | po_number | trim |
+| Qty | deal_line_items | qty | aggregated on export |
+| Amount | deal_line_items | amount | aggregated on export |
+| Total Amount | deals / line items | deal_total / total_amount | aggregated on export |
+| Delivery Status | — | derived | computed from progress + delivery_end |
 
 ### 5.2 Optional Line Item Columns
 
@@ -515,8 +538,8 @@ Excel may use human-readable labels. Map on import:
 
 Export produces XLSX with sheets:
 
-1. **Deals** — flat deal columns matching import layout
-2. **Line Items** — deal_id, company_name (for reference), brand, item_name, qty, unit_price, amount, total_amount
+1. **Deals** — Company Name, PIC, Contact Tel, Contact Email, Project Location, Inquiry, Brand, Qty, Amount, Total Amount, Deal Status, PO Number, Delivery Status, Progress
+2. **Line Items** — company_name (for reference), brand, item_name, qty, unit_price, total
 3. **Suppliers** — deal_id, company_name, supplier_name, item_description, status, po_number, expected_delivery_date
 
 ---
@@ -744,19 +767,20 @@ Use a migration tool (Prisma, Drizzle, or raw SQL migrations) to create tables i
 2. `deals`
 3. `deal_line_items`
 4. `supplier_pipeline_items`
-5. `backlog_items`
-6. `deal_activities`
-7. `stage_history`
-8. `sync_logs`
-9. `notification_settings`
-10. `excel_connections`
-11. `saved_views`
-12. Triggers and functions
+5. `supplier_masters`
+6. `backlog_items`
+7. `deal_activities`
+8. `stage_history`
+9. `sync_logs`
+10. `notification_settings`
+11. `excel_connections`
+12. `saved_views`
+13. `notification_logs`
 
 ### 9.2 Seed Data
 
 - Default `notification_settings` row
-- Sample deals for development (optional, dev only)
+- Sample deals, line items, supplier pipeline items, supplier masters, and backlog entry (dev only)
 
 ### 9.3 SQLite Alternative
 

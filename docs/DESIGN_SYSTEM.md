@@ -173,17 +173,14 @@ Base unit: **4px**
 
 ### 3.2 Sidebar Navigation
 
-- Logo/app name at top (collapses to icon)
-- Nav items with icon + label
-- Active state: accent background tint + accent text
-- Badge counts on Deliveries and Backlog items
-- Collapse toggle at bottom
+- App name at top: **Deal Flow**
+- **Operations:** Dashboard, Deals
+- **Master Data:** Customers, Suppliers (directory)
+- **Operations:** Supplier Pipeline, Backlog, Deliveries (with nav badges)
 - Settings at bottom, separated by divider
-
-**Nav item structure:**
-```
-[Icon] Label                    [Badge?]
-```
+- Nav items with consistent stroke icons + label
+- Active state: left accent bar + light background
+- Badge counts on Deliveries, Backlog, and Supplier Pipeline items
 
 ### 3.3 Top Bar
 

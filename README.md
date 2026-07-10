@@ -1,20 +1,40 @@
-# Sales & Deal Tracker
+# Deal Flow
 
 A professional web application for tracking sales pipelines, managing deals, monitoring supplier procurement, and analyzing deal flow — with seamless Excel integration.
 
+**Repository:** [github.com/marcelldjaja7-svg/Cursor---Sales-and-Deal-Tracker](https://github.com/marcelldjaja7-svg/Cursor---Sales-and-Deal-Tracker)
+
 ## Overview
 
-The Sales & Deal Tracker elevates Excel-based sales tracking into a structured, analytics-ready system. It maintains compatibility with your existing Excel workflow while providing:
+Deal Flow elevates Excel-based sales tracking into a structured, analytics-ready system. The **MVP is complete** and ready for daily use. It maintains compatibility with your existing Excel workflow while providing:
 
-- **Deal flow tracking** — Kanban and table views with progress stages, line items, and win/loss management
-- **Supplier pipeline** — Track procurement status from quote request to delivery
-- **Backlog management** — Queue blocked or deprioritized deals separately from active pipeline
-- **Delivery monitoring** — Alerts for upcoming and overdue deliveries
-- **Analytics dashboard** — Pipeline funnel, win rates, revenue by brand, supplier performance
-- **Excel integration** — Import/export and cloud two-way sync with OneDrive/SharePoint
-- **Daily notifications** — Automated email and WhatsApp pipeline summaries
+- **Deal management** — Excel-aligned table and kanban views, CRUD, line items, detail slide-over
+- **Master data** — Customer and supplier directories with order received / orders given rollups
+- **Supplier pipeline** — Per-deal tracking and global pipeline view
+- **Backlog** — Queue blocked deals; promote back to active pipeline
+- **Deliveries** — Overdue, due-this-week, and due-next-week severity bands
+- **Dashboard** — KPIs, pipeline funnel, brand breakdown, won/lost trend, attention queues
+- **Excel integration** — XLSX import/export matching workbook column layout
+- **Email reports** — Send pipeline report on demand via Resend (Settings + Dashboard)
 
-The UI blends enterprise information density (SAP Fiori) with consumer-grade clarity (Apple) for a clean, professional experience.
+The UI blends enterprise information density (SAP Fiori) with consumer-grade clarity (Apple).
+
+## MVP Feature Summary
+
+| Area | Route | Status |
+|------|-------|--------|
+| Dashboard | `/` | KPIs, funnel, top deals, needs attention, supplier summary, recent activity |
+| Deals | `/deals` | Table (Excel columns) + kanban, CRUD, bulk progress, detail panel |
+| Customers | `/customers` | Master data grouped by company with orders received analytics |
+| Suppliers (directory) | `/supplier-directory` | Master data with orders given / PO rollups |
+| Supplier pipeline | `/suppliers` | Global procurement items with status filters |
+| Backlog | `/backlog` | Queue, promote, remove |
+| Deliveries | `/deliveries` | Severity bands, 7/14/30-day window |
+| Settings | `/settings` | Excel import/export, email recipients, send report |
+
+### Deals table columns (Excel-aligned)
+
+Company Name · PIC · Contact Tel · Contact Email · Project Location · Inquiry · Brand · Qty · Amount · Total Amount · Deal Status · PO Number · Delivery Status
 
 ## Documentation
 
@@ -23,59 +43,49 @@ The UI blends enterprise information density (SAP Fiori) with consumer-grade cla
 | [Product Requirements](docs/PRODUCT_REQUIREMENTS.md) | Features, workflows, acceptance criteria, and glossary |
 | [Design System](docs/DESIGN_SYSTEM.md) | SAP × Apple visual language, components, and screen layouts |
 | [Data Model](docs/DATA_MODEL.md) | Database schema, Excel column mapping, and validation rules |
-| [Integrations](docs/INTEGRATIONS.md) | Excel sync, email, WhatsApp, and scheduled jobs |
-| [Roadmap](docs/ROADMAP.md) | Phased delivery plan: MVP → v1.1 → v1.2 → v2 |
+| [Integrations](docs/INTEGRATIONS.md) | Excel sync, email reports, WhatsApp, and scheduled jobs |
+| [Roadmap](docs/ROADMAP.md) | Phased delivery plan: MVP ✅ → v1.1 → v1.2 → v2 |
 
-## Suggested Tech Stack
-
-These are recommendations, not requirements. Adjust based on your preferences and deployment target.
+## Tech Stack (Implemented)
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | Next.js 14+ (App Router), React, TypeScript |
-| Styling | Tailwind CSS, shadcn/ui components |
-| Tables | TanStack Table |
-| Charts | Recharts |
-| Backend | Next.js API routes or Node/Express |
-| Database | PostgreSQL (production), SQLite (local dev) |
-| ORM | Prisma or Drizzle |
-| Excel | SheetJS (xlsx), Microsoft Graph API (cloud sync) |
-| Email | Resend or SendGrid |
-| WhatsApp | Twilio or Meta Cloud API |
-| Deployment | Vercel, Railway, or self-hosted |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript |
+| Styling | Tailwind CSS 4 |
+| Backend | Next.js API routes |
+| Database | SQLite (local dev), PostgreSQL-ready schema |
+| ORM | Prisma 7 with `@prisma/adapter-better-sqlite3` |
+| Excel | SheetJS (`xlsx`) for import/export |
+| Email | Resend API (on-demand pipeline reports) |
 
 ## Getting Started
 
 ### Prerequisites
 
 - Node.js 18+
-- PostgreSQL (or SQLite for local development)
-- npm or pnpm
+- npm
 
 ### Development Setup
 
 ```bash
-# Clone the repository
 git clone https://github.com/marcelldjaja7-svg/Cursor---Sales-and-Deal-Tracker.git
 cd Cursor---Sales-and-Deal-Tracker
 
-# Install dependencies
 npm install
-
-# Set up environment variables
 cp .env.example .env
 
-# Apply database migrations (SQLite by default)
-npm run db:migrate
-
-# Seed default settings (optional sample deal: SEED_SAMPLE_DATA=true npm run db:seed)
-npm run db:seed
-
-# Start development server
+npm run db:push    # or npm run db:migrate
+npm run db:seed    # notification settings + sample deals/suppliers
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) for the app and [http://localhost:3000/api/health](http://localhost:3000/api/health) for the database health check.
+Open [http://localhost:3000](http://localhost:3000).
+
+For richer sample data (line items, backlog, deliveries):
+
+```bash
+npm run db:reset
+```
 
 ### Database Commands
 
@@ -83,100 +93,74 @@ Open [http://localhost:3000](http://localhost:3000) for the app and [http://loca
 |---------|-------------|
 | `npm run db:migrate` | Create and apply migrations |
 | `npm run db:push` | Push schema changes without migration (dev) |
-| `npm run db:seed` | Seed notification settings and optional sample data |
-| `npm run db:studio` | Open Prisma Studio to browse data |
-| `npm run db:reset` | Reset database and re-run migrations + seed |
+| `npm run db:seed` | Seed settings and sample data |
+| `npm run db:studio` | Open Prisma Studio |
+| `npm run db:reset` | Reset database and re-seed |
 
-Local development uses **SQLite** (`file:./prisma/dev.db`). For production, set `DATABASE_URL` to a PostgreSQL connection string in `.env`.
+Local development uses **SQLite** (`file:./prisma/dev.db`). For production, set `DATABASE_URL` to PostgreSQL in `.env`.
 
 ### Environment Variables
-
-See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for full list. Key variables:
 
 ```env
 DATABASE_URL="file:./prisma/dev.db"
 APP_URL=http://localhost:3000
-```
 
-# Email (v1.1+)
+# Email reports (optional — required to send reports)
 RESEND_API_KEY=re_xxxx
-EMAIL_FROM=summary@yourapp.com
-
-# WhatsApp (v1.2+)
-TWILIO_ACCOUNT_SID=ACxxxx
-TWILIO_AUTH_TOKEN=xxxx
-
-# Excel cloud sync (v1.1+)
-MICROSOFT_CLIENT_ID=xxxx
-MICROSOFT_CLIENT_SECRET=xxxx
+EMAIL_FROM=summary@yourdomain.com
 ```
 
-## Using These Instructions with Cursor
-
-This repository is designed for AI-assisted development with Cursor. The documentation provides comprehensive specifications that Cursor can reference when implementing features.
-
-### Recommended Workflow
-
-1. **Start a new Cursor chat** and reference the relevant docs:
-   ```
-   @docs/PRODUCT_REQUIREMENTS.md @docs/DESIGN_SYSTEM.md
-   Implement the deals table view per the PRD and design system.
-   ```
-
-2. **Work phase by phase** following [docs/ROADMAP.md](docs/ROADMAP.md):
-   - MVP first: deals, line items, supplier pipeline, backlog, deliveries, XLSX import/export
-   - Then v1.1: cloud Excel sync, email notifications, analytics
-   - Then v1.2: WhatsApp, advanced analytics, saved views
-
-3. **Reference specific sections** when implementing:
-   - UI components → `@docs/DESIGN_SYSTEM.md`
-   - Database schema → `@docs/DATA_MODEL.md`
-   - API integrations → `@docs/INTEGRATIONS.md`
-   - Feature acceptance criteria → `@docs/PRODUCT_REQUIREMENTS.md`
-
-4. **Use acceptance criteria as checklists** — each feature in the PRD has testable acceptance criteria.
-
-### Example Prompts
-
-```
-@docs/ROADMAP.md @docs/DATA_MODEL.md
-Set up the Next.js project with Prisma and create the database schema for MVP.
-
-@docs/PRODUCT_REQUIREMENTS.md @docs/DESIGN_SYSTEM.md
-Implement the deal detail slide-over panel with line items and supplier pipeline sections.
-
-@docs/INTEGRATIONS.md
-Implement XLSX import with column mapping UI per the integrations spec.
-```
+See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for full integration details.
 
 ## Project Structure
 
 ```
-├── app/                    # Next.js App Router
-│   ├── api/health/         # Database health check
-│   ├── layout.tsx
-│   └── page.tsx            # MVP status dashboard
+├── app/
+│   ├── (dashboard)/          # Pages: dashboard, deals, customers, suppliers, etc.
+│   └── api/                    # REST API routes
+├── components/
+│   ├── deals/                  # Deals table, kanban, detail panel, forms
+│   ├── customers/              # Customer master data view
+│   ├── supplier-directory/     # Supplier master data view
+│   ├── dashboard/              # Dashboard widgets, email report button
+│   ├── layout/                 # App shell, sidebar (Deal Flow)
+│   └── shared/                 # Buttons, inputs, pills, modals
 ├── lib/
-│   ├── prisma.ts           # Prisma client (SQLite adapter)
-│   └── deal-calculations.ts
+│   ├── deals/                  # Deal services, validation, serialization
+│   ├── customers/              # Customer master data aggregation
+│   ├── supplier-masters/       # Supplier directory + pipeline rollups
+│   ├── dashboard/              # Dashboard analytics queries
+│   ├── email/                  # Report generation and Resend delivery
+│   └── excel/                  # XLSX import/export
 ├── prisma/
-│   ├── schema.prisma       # MVP database schema
-│   ├── migrations/         # Applied migrations
+│   ├── schema.prisma           # Full MVP schema
+│   ├── migrations/
 │   └── seed.ts
-├── prisma.config.ts        # Prisma 7 config
-└── docs/                   # Product & design documentation
+└── docs/                       # Product & design documentation
 ```
 
 ## Roadmap Summary
 
 | Phase | Focus | Status |
 |-------|-------|--------|
-| **MVP** | Core tracker with XLSX import/export | In progress (schema ready) |
-| **v1.1** | Cloud Excel sync, email notifications | Planned |
-| **v1.2** | WhatsApp, advanced analytics | Planned |
-| **v2** | Multi-user, roles, audit trail | Planned |
+| **MVP** | Core tracker with master data, analytics dashboard, XLSX, email reports | **Complete** |
+| **v1.1** | Cloud Excel sync, scheduled email summaries | Planned |
+| **v1.2** | WhatsApp, full analytics page, saved views, PDF export | Planned |
+| **v2** | Multi-user, roles, audit trail, attachments | Planned |
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed feature lists and acceptance criteria per phase.
+See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed feature lists per phase.
+
+## Using These Instructions with Cursor
+
+Reference docs when extending the app:
+
+```
+@docs/ROADMAP.md
+Implement v1.1 cloud Excel sync per the integrations spec.
+
+@docs/PRODUCT_REQUIREMENTS.md @docs/DESIGN_SYSTEM.md
+Add the full analytics page at /analytics.
+```
 
 ## License
 

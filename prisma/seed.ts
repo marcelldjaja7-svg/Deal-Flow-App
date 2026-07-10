@@ -257,6 +257,53 @@ async function main() {
       console.log("Created supplier master:", supplier.companyName);
     }
   }
+
+  const productCount = await prisma.productMaster.count();
+  if (productCount === 0) {
+    const products = [
+      {
+        sku: "NK-TEE-001",
+        name: "Performance Tee",
+        brand: "Nike",
+        category: "Apparel",
+        unitOfMeasure: "pcs",
+        listPrice: 25,
+        costPrice: 12,
+      },
+      {
+        sku: "NK-SHT-002",
+        name: "Training Shorts",
+        brand: "Nike",
+        category: "Apparel",
+        unitOfMeasure: "pcs",
+        listPrice: 30,
+        costPrice: 15,
+      },
+      {
+        sku: "AD-JKT-001",
+        name: "Team Jacket",
+        brand: "Adidas",
+        category: "Outerwear",
+        unitOfMeasure: "pcs",
+        listPrice: 85,
+        costPrice: 42,
+      },
+      {
+        sku: "WL-BAL-001",
+        name: "Match Ball",
+        brand: "Wilson",
+        category: "Equipment",
+        unitOfMeasure: "pcs",
+        listPrice: 45,
+        costPrice: 22,
+      },
+    ];
+
+    for (const product of products) {
+      await prisma.productMaster.create({ data: product });
+      console.log("Created product:", product.name);
+    }
+  }
 }
 
 main()

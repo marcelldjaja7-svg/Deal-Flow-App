@@ -175,12 +175,13 @@ Base unit: **4px**
 
 - App name at top: **Deal Flow**
 - **Operations:** Dashboard, Deals
-- **Master Data:** Customers, Suppliers (directory)
+- **Master Data:** Customers, Suppliers (directory), Products
 - **Operations:** Supplier Pipeline, Backlog, Deliveries (with nav badges)
 - Settings at bottom, separated by divider
 - Nav items with consistent stroke icons + label
 - Active state: left accent bar + light background
 - Badge counts on Deliveries, Backlog, and Supplier Pipeline items
+- **Mobile (< md):** Sidebar hidden; hamburger in top bar opens slide-in drawer with overlay
 
 ### 3.3 Top Bar
 
@@ -572,18 +573,22 @@ Sub-sections render in right panel when selected from left menu.
 
 | Name | Width | Behavior |
 |------|-------|----------|
-| `sm` | < 640px | Sidebar hidden (hamburger), single column |
-| `md` | 640–1024px | Sidebar collapsed (icons), 2-column grids |
+| `sm` | < 640px | Sidebar hidden (hamburger drawer), single column, horizontal table scroll |
+| `md` | 640–1024px | Sidebar fixed visible, 2-column grids |
 | `lg` | 1024–1440px | Sidebar expanded, 3-column grids |
 | `xl` | > 1440px | Full layout, 4-column KPI grids |
 
-### 6.2 Mobile Adaptations
+### 6.2 Mobile Adaptations (Implemented)
 
-- Sidebar becomes bottom nav or hamburger drawer
+- Sidebar becomes hamburger drawer with backdrop overlay (`md:hidden` toggle)
+- Tables use horizontal scroll (`overflow-x-auto`) on narrow screens
+- KPI cards and filter bars stack vertically
+- Dev server binds `0.0.0.0` — access from phone via laptop LAN IP (e.g. `http://192.168.1.10:3000`)
+
+### 6.3 Mobile Adaptations (Planned)
+
 - Tables become card lists (stacked fields)
-- Slide-over panels become full-screen modals
-- KPI cards stack vertically
-- Charts simplify (fewer data points, larger touch targets)
+- Slide-over panels become full-screen modals on smallest breakpoints
 
 ---
 

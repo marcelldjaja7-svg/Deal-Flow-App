@@ -19,6 +19,7 @@ type NavItem = {
     | "dashboard"
     | "deals"
     | "customers"
+    | "products"
     | "supplier-directory"
     | "suppliers"
     | "backlog"
@@ -39,6 +40,7 @@ const masterDataNav: NavItem[] = [
     label: "Suppliers",
     icon: "supplier-directory",
   },
+  { href: "/products", label: "Products", icon: "products" },
 ];
 
 const pipelineNav: NavItem[] = [
@@ -67,14 +69,17 @@ function NavLink({
   item,
   isActive,
   badgeCount,
+  onNavigate,
 }: {
   item: NavItem;
   isActive: boolean;
   badgeCount: number;
+  onNavigate?: () => void;
 }) {
   return (
     <Link
       href={item.href}
+      onClick={onNavigate}
       className={`group relative flex items-center gap-3 rounded-md px-3 py-2 text-[13px] transition-colors ${
         isActive
           ? "bg-[var(--color-bg-tertiary)] font-medium text-[var(--color-text-primary)]"
@@ -111,11 +116,13 @@ function NavSection({
   items,
   badges,
   isActive,
+  onNavigate,
 }: {
   title?: string;
   items: NavItem[];
   badges: NavBadges | null;
   isActive: (href: string) => boolean;
+  onNavigate?: () => void;
 }) {
   return (
     <div className="space-y-0.5">
@@ -130,13 +137,14 @@ function NavSection({
           item={item}
           isActive={isActive(item.href)}
           badgeCount={item.badgeKey && badges ? badges[item.badgeKey] : 0}
+          onNavigate={onNavigate}
         />
       ))}
     </div>
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const [badges, setBadges] = useState<NavBadges | null>(null);
 
@@ -174,18 +182,20 @@ export function Sidebar() {
       </div>
 
       <nav className="flex flex-1 flex-col overflow-y-auto px-2">
-        <NavSection items={operationsNav} badges={badges} isActive={isActive} />
+        <NavSection items={operationsNav} badges={badges} isActive={isActive} onNavigate={onNavigate} />
         <NavSection
           title="Master Data"
           items={masterDataNav}
           badges={badges}
           isActive={isActive}
+          onNavigate={onNavigate}
         />
         <NavSection
           title="Operations"
           items={pipelineNav}
           badges={badges}
           isActive={isActive}
+          onNavigate={onNavigate}
         />
 
         <div className="mt-auto border-t border-[var(--color-border-subtle)] pt-2 pb-3">
@@ -193,6 +203,7 @@ export function Sidebar() {
             item={settingsNavItem}
             isActive={isActive(settingsNavItem.href)}
             badgeCount={0}
+            onNavigate={onNavigate}
           />
         </div>
       </nav>

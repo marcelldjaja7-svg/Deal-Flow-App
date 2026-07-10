@@ -22,10 +22,11 @@ This document specifies integration requirements for:
 
 | Integration | MVP Status | Notes |
 |-------------|------------|-------|
-| XLSX Import | ✅ Shipped | `POST /api/excel/import`, default column mapping |
-| XLSX Export | ✅ Shipped | `GET /api/excel/export`, deals + line items sheets |
+| Multi-sheet XLSX Import | ✅ Shipped | `POST /api/excel/import` — Deals, Line Items, Customers, Suppliers, Supplier Pipeline, Backlog, Deliveries, Products |
+| Multi-sheet XLSX Export | ✅ Shipped | `GET /api/excel/export` — all entity sheets |
 | On-demand email report | ✅ Shipped | `POST /api/reports/email` via Resend |
 | Email settings UI | ✅ Shipped | `/settings`, `PATCH /api/settings/notifications` |
+| LAN / mobile local access | ✅ Shipped | `npm run dev` binds `0.0.0.0`; responsive mobile drawer nav |
 | Cloud Excel sync | Planned v1.1 | OneDrive/SharePoint via Microsoft Graph |
 | Scheduled daily email | Planned v1.1 | Cron at `notification_settings.summary_time` |
 | WhatsApp summary | Planned v1.2 | Twilio or Meta Cloud API |
@@ -38,8 +39,8 @@ This document specifies integration requirements for:
 
 | Mode | Phase | Description |
 |------|-------|-------------|
-| XLSX Import | MVP | Upload file, parse, insert/update deals |
-| XLSX Export | MVP | Generate file from current data |
+| XLSX Import | MVP | Upload workbook; import all entity sheets |
+| XLSX Export | MVP | Generate multi-sheet file from current data |
 | Cloud Sync | v1.1 | Two-way sync with OneDrive/SharePoint or Google Sheets |
 
 ### 2.2 XLSX Import (MVP)

@@ -1,8 +1,12 @@
 import type {
+  ActivityActionType,
   Deal,
+  DealLineItem,
   DealProgress,
   DealStatus,
   LostReason,
+  SupplierPipelineItem,
+  SupplierStatus,
 } from "@prisma/client";
 
 import type { SortableDealField } from "./constants";
@@ -88,3 +92,81 @@ export type ValidationResult<T> =
   | { success: false; errors: Record<string, string> };
 
 export type DealRecord = Deal;
+
+export type LineItemDto = {
+  id: string;
+  dealId: string;
+  brand: string;
+  itemName: string;
+  qty: number;
+  unitPrice: number;
+  amount: number;
+  taxPercent: number;
+  totalAmount: number;
+  currency: string | null;
+  sortOrder: number;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type LineItemInput = {
+  brand: string;
+  itemName: string;
+  qty: number;
+  unitPrice: number;
+  taxPercent?: number;
+  currency?: string | null;
+  notes?: string | null;
+};
+
+export type SupplierItemDto = {
+  id: string;
+  dealId: string | null;
+  supplierName: string;
+  itemDescription: string;
+  status: SupplierStatus;
+  poNumber: string | null;
+  quoteReceivedDate: string | null;
+  poIssuedDate: string | null;
+  expectedDeliveryDate: string | null;
+  actualDeliveryDate: string | null;
+  qty: number | null;
+  amount: number | null;
+  currency: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SupplierItemInput = {
+  supplierName: string;
+  itemDescription: string;
+  status?: SupplierStatus;
+  poNumber?: string | null;
+  quoteReceivedDate?: string | null;
+  poIssuedDate?: string | null;
+  expectedDeliveryDate?: string | null;
+  actualDeliveryDate?: string | null;
+  qty?: number | null;
+  amount?: number | null;
+  currency?: string | null;
+  notes?: string | null;
+};
+
+export type ActivityDto = {
+  id: string;
+  dealId: string;
+  actionType: ActivityActionType;
+  fieldName: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  actor: string;
+  createdAt: string;
+};
+
+export type DealDetail = DealListItem & {
+  lineItems: LineItemDto[];
+  supplierItems: SupplierItemDto[];
+  activities: ActivityDto[];
+};

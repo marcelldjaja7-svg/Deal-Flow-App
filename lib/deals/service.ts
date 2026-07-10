@@ -3,6 +3,7 @@ import type { Deal, DealProgress, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 
 import { DEFAULT_DEAL_SORT, SORTABLE_DEAL_FIELDS } from "./constants";
+import { getDealDetail } from "./detail-service";
 import { serializeDeal } from "./serialize";
 import type {
   BulkUpdateDealsInput,
@@ -149,9 +150,7 @@ export async function listDeals(query: DealListQuery): Promise<DealListResponse>
 }
 
 export async function getDealById(id: string) {
-  const deal = await prisma.deal.findUnique({ where: { id } });
-  if (!deal) return null;
-  return serializeDeal(deal);
+  return getDealDetail(id);
 }
 
 export async function createDeal(input: DealInput) {

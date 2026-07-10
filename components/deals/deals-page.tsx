@@ -4,6 +4,7 @@ import type { DealProgress } from "@prisma/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { DealDetailPanel } from "@/components/deals/deal-detail-panel";
 import { DealForm } from "@/components/deals/deal-form";
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
@@ -37,6 +38,10 @@ export function DealsPage({ initialData }: DealsPageProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [detailDealId, setDetailDealId] = useState<string | null>(
+    () => searchParams.get("deal"),
+  );
+  const [detailRefreshKey, setDetailRefreshKey] = useState(0);
 
   const queryString = searchParams.toString();
 
@@ -82,6 +87,10 @@ export function DealsPage({ initialData }: DealsPageProps) {
     }
   }, [queryString]);
 
+  useEffect(() => {
+    setDetailDealId(searchParams.get("deal"));
+  }, [searchParams]);
+
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -101,6 +110,16 @@ export function DealsPage({ initialData }: DealsPageProps) {
   const sortIndicator = (field: string) => {
     if (filters.sort !== field) return "";
     return filters.order === "asc" ? " ↑" : " ↓";
+  };
+
+  const openDetailPanel = (deal: DealListItem) => {
+    setDetailDealId(deal.id);
+    updateParams({ deal: deal.id });
+  };
+
+  const closeDetailPanel = () => {
+    setDetailDealId(null);
+    updateParams({ deal: null });
   };
 
   const openCreateModal = () => {
@@ -146,6 +165,9 @@ export function DealsPage({ initialData }: DealsPageProps) {
       }
 
       closeModal();
+      if (detailDealId === editingDeal?.id) {
+        setDetailRefreshKey((key) => key + 1);
+      }
       setMessage(
         modalMode === "edit" ? "Deal updated successfully." : "Deal created successfully.",
       );
@@ -167,8 +189,13 @@ export function DealsPage({ initialData }: DealsPageProps) {
       return;
     }
 
+    if (detailDealId === deal.id) closeDetailPanel();
     setMessage("Deal deleted.");
     await fetchDeals();
+  };
+
+  const handleDeleteFromPanel = async (deal: DealListItem) => {
+    await handleDelete(deal);
   };
 
   const handleInlineProgress = async (deal: DealListItem, progress: DealProgress) => {
@@ -398,7 +425,7 @@ export function DealsPage({ initialData }: DealsPageProps) {
                     <td className="px-4 py-3 font-medium text-[var(--color-text-primary)]">
                       <button
                         className="text-left hover:text-[var(--color-accent)]"
-                        onClick={() => openEditModal(deal)}
+                        onClick={() => openDetailPanel(deal)}
                         type="button"
                       >
                         {deal.companyName}
@@ -446,6 +473,13 @@ export function DealsPage({ initialData }: DealsPageProps) {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openDetailPanel(deal)}
+                        >
+                          View
+                        </Button>
                         <Button
                           size="sm"
                           variant="ghost"
@@ -509,6 +543,16 @@ export function DealsPage({ initialData }: DealsPageProps) {
           </div>
         </div>
       </div>
+
+      <DealDetailPanel
+        dealId={detailDealId}
+        open={detailDealId !== null}
+        onClose={closeDetailPanel}
+        onDelete={handleDeleteFromPanel}
+        onEdit={(deal) => openEditModal(deal)}
+        onUpdated={fetchDeals}
+        refreshKey={detailRefreshKey}
+      />
 
       <Modal
         open={modalMode !== null}

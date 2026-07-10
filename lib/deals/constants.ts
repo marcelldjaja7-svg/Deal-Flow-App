@@ -1,4 +1,4 @@
-import type { DealProgress, DealStatus, LostReason } from "@prisma/client";
+import type { DealProgress, DealStatus, LostReason, SupplierStatus } from "@prisma/client";
 
 export const DEAL_PROGRESS_LABELS: Record<DealProgress, string> = {
   inquiry: "Inquiry",
@@ -62,3 +62,14 @@ export const SORTABLE_DEAL_FIELDS = [
 export type SortableDealField = (typeof SORTABLE_DEAL_FIELDS)[number];
 
 export const DEFAULT_DEAL_SORT: SortableDealField = "updatedAt";
+
+export const SUPPLIER_STATUS_LABELS = {
+  waiting_quote: "Waiting for Quote",
+  po_issued: "PO Issued",
+  on_delivery: "On Delivery",
+  delivered: "Delivered",
+} as const;
+
+export const SUPPLIER_STATUS_OPTIONS = (
+  Object.entries(SUPPLIER_STATUS_LABELS) as [SupplierStatus, string][]
+).map(([value, label]) => ({ value, label }));

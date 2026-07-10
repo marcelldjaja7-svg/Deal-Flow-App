@@ -1,9 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
+import { ExcelCloudPanel } from "@/components/settings/excel-cloud-panel";
+import { ExcelImportWizard } from "@/components/settings/excel-import-wizard";
+import { MobileAccessPanel } from "@/components/settings/mobile-access-panel";
+import { NotificationLogPanel } from "@/components/settings/notification-log-panel";
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
+import { PageHeader } from "@/components/shared/page-header";
 
 type NotificationSettings = {
   emailEnabled: boolean;
@@ -41,6 +47,7 @@ const IMPORT_SHEETS = [
 ];
 
 export function SettingsPage() {
+  const searchParams = useSearchParams();
   const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
@@ -66,6 +73,16 @@ export function SettingsPage() {
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  useEffect(() => {
+    const excelConnected = searchParams.get("excel_connected");
+    const excelError = searchParams.get("excel_error");
+    if (excelConnected) {
+      setMessage("Microsoft account connected. You can sync your workbook now.");
+    } else if (excelError) {
+      setMessage(`Excel connection failed: ${excelError}`);
+    }
+  }, [searchParams]);
 
   const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -162,24 +179,19 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-[var(--color-text-primary)] md:text-2xl">
-          Settings
-        </h1>
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Manage data import/export, email reports, and preferences.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Configuration"
+        title="Settings"
+        description="Manage data import/export, email reports, cloud sync, and preferences."
+      />
 
       {message ? (
-        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-3 text-sm">
-          {message}
-        </div>
+        <div className="surface-flat px-4 py-3 text-[13px]">{message}</div>
       ) : null}
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
-        <h2 className="text-base font-semibold">Email Reports</h2>
+      <div className="surface p-5">
+        <h2 className="text-title text-base">Email Reports</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Send the pipeline report with customer and supplier information to your inbox.
         </p>
@@ -236,11 +248,23 @@ export function SettingsPage() {
           </div>
           <p className="text-xs text-[var(--color-text-tertiary)]">
             Requires <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> in your environment.
+            Scheduled delivery uses <code>POST /api/cron/daily-summary</code> with{" "}
+            <code>CRON_SECRET</code>.
           </p>
         </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
+        <h2 className="text-base font-semibold">Notification Log</h2>
+        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+          Recent email and scheduled summary deliveries.
+        </p>
+        <div className="mt-4">
+          <NotificationLogPanel />
+        </div>
+      </div>
+
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">WhatsApp Summary</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Send a plain-text pipeline summary via Twilio WhatsApp.
@@ -283,7 +307,17 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
+        <h2 className="text-base font-semibold">Cloud Excel Sync</h2>
+        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+          Connect a OneDrive or SharePoint workbook for two-way sync with conflict resolution.
+        </p>
+        <div className="mt-4">
+          <ExcelCloudPanel onMessage={setMessage} />
+        </div>
+      </div>
+
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">Excel Import / Export</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Upload a workbook with one or more sheets to import deals, customers, suppliers,
@@ -291,6 +325,13 @@ export function SettingsPage() {
           treated as Deals.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
+          <ExcelImportWizard
+            onComplete={(msg, summary) => {
+              setMessage(msg);
+              setImportSummary(summary);
+            }}
+            onError={setMessage}
+          />
           <label className="inline-flex cursor-pointer">
             <input
               accept=".xlsx,.xls,.csv"
@@ -299,8 +340,8 @@ export function SettingsPage() {
               onChange={handleImport}
               type="file"
             />
-            <span className="inline-flex h-9 items-center rounded-lg bg-[var(--color-accent)] px-4 text-sm font-medium text-white hover:bg-[var(--color-accent-hover)]">
-              {importing ? "Importing..." : "Upload Excel Workbook"}
+            <span className="inline-flex h-9 items-center rounded-lg border border-[var(--color-border)] bg-white px-4 text-sm font-medium hover:bg-[var(--color-bg-secondary)]">
+              {importing ? "Importing..." : "Quick Upload (auto-map)"}
             </span>
           </label>
           <a href="/api/excel/export">
@@ -359,19 +400,17 @@ export function SettingsPage() {
         ) : null}
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
-        <h2 className="text-base font-semibold">Local & Mobile Access</h2>
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Run <code>npm run dev</code> on your laptop, then open the app from your phone on the
-          same Wi‑Fi network using your computer&apos;s IP address.
+      <div className="surface p-5">
+        <h2 className="text-title text-base">Local & Mobile Access</h2>
+        <p className="mt-1 text-[13px] text-[var(--color-text-secondary)]">
+          Run on your laptop and open the same app from your phone on the same Wi‑Fi network.
         </p>
-        <p className="mt-2 text-xs text-[var(--color-text-tertiary)]">
-          Example: <code>http://192.168.1.10:3000</code> — set <code>APP_URL</code> to this
-          address for email report links.
-        </p>
+        <div className="mt-4">
+          <MobileAccessPanel />
+        </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">General</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Currency: USD · Timezone: UTC · Date format: MMM D, YYYY

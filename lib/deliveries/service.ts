@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { DELIVERY_REQUIRED_PROGRESS } from "@/lib/deals/constants";
 
 export type DeliverySeverity = "overdue" | "due_this_week" | "due_next_week";
 
@@ -12,8 +13,9 @@ export async function listUpcomingDeliveries(windowDays = 14) {
   const deals = await prisma.deal.findMany({
     where: {
       deliveryEnd: { not: null, lte: windowEnd },
-      status: "won",
-      progress: { notIn: ["completed", "lost"] },
+      progress: {
+        in: DELIVERY_REQUIRED_PROGRESS.filter((p) => p !== "delivered"),
+      },
     },
     orderBy: { deliveryEnd: "asc" },
     select: {

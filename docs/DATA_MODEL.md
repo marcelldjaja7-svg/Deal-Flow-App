@@ -20,7 +20,6 @@ erDiagram
         text inquiry
         string brand
         enum progress
-        enum status
         date won_date
         enum lost_reason
         date delivery_start
@@ -42,6 +41,7 @@ erDiagram
     DealLineItem {
         uuid id PK
         uuid deal_id FK
+        uuid product_id FK
         string brand
         string item_name
         decimal qty
@@ -59,6 +59,8 @@ erDiagram
     SupplierPipelineItem {
         uuid id PK
         uuid deal_id FK
+        uuid supplier_master_id FK
+        uuid line_item_id FK
         string supplier_name
         string item_description
         enum status
@@ -206,9 +208,8 @@ erDiagram
 | `location` | VARCHAR(255) | | Geographic location |
 | `inquiry` | TEXT | | Inquiry description |
 | `brand` | VARCHAR(255) | | Primary brand |
-| `progress` | VARCHAR(50) | NOT NULL, DEFAULT 'inquiry' | Pipeline stage |
-| `status` | VARCHAR(20) | NOT NULL, DEFAULT 'open' | open, won, lost |
-| `won_date` | DATE | | Date deal was won |
+| `progress` | VARCHAR(50) | NOT NULL, DEFAULT 'inquiry' | Pipeline stage (see §3.1) |
+| `won_date` | DATE | | Set when progress reaches order_received+ |
 | `lost_reason` | VARCHAR(50) | | Reason code if lost |
 | `delivery_start` | DATE | | Delivery period start |
 | `delivery_end` | DATE | | Delivery period end |
@@ -227,7 +228,6 @@ erDiagram
 **Indexes:**
 - `idx_deals_company_name` ON `company_name`
 - `idx_deals_progress` ON `progress`
-- `idx_deals_status` ON `status`
 - `idx_deals_delivery_end` ON `delivery_end`
 - `idx_deals_is_backlogged` ON `is_backlogged`
 - `idx_deals_excel_row_id` ON `excel_row_id`
@@ -389,26 +389,22 @@ erDiagram
 
 ### 3.1 Deal Progress
 
+Six-stage pipeline (status field removed — progress is the single workflow dimension):
+
 ```sql
 CREATE TYPE deal_progress AS ENUM (
   'inquiry',
-  'quoting',
-  'negotiation',
+  'quote',
   'order_received',
-  'won',
-  'in_delivery',
-  'completed',
+  'on_delivery',
+  'delivered',
   'lost'
 );
 ```
 
-### 3.2 Deal Status
+**Legacy migration mapping:** `quoting`/`negotiation` → `quote`; `won` → `order_received`; `in_delivery` → `on_delivery`; `completed` → `delivered`; former `status: lost` → `progress: lost`.
 
-```sql
-CREATE TYPE deal_status AS ENUM ('open', 'won', 'lost');
-```
-
-### 3.3 Lost Reason
+### 3.2 Lost Reason
 
 ```sql
 CREATE TYPE lost_reason AS ENUM (

@@ -84,20 +84,21 @@ cp .env.example .env
 
 npm run db:push    # or npm run db:migrate
 npm run db:seed    # notification settings + sample deals/suppliers
-npm run dev
+npm run dev        # or: npm run dev:lan (prints phone URLs)
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000) on your laptop.
 
-### Laptop + mobile on the same network
+### Laptop + phone on the same Wi‑Fi
 
-The dev server binds to all interfaces (`0.0.0.0`), so you can open the app from your phone on the same Wi‑Fi:
+The dev server listens on all interfaces (`0.0.0.0`), so your phone can reach it over your local network:
 
-1. Find your laptop's local IP (e.g. `192.168.1.10`)
-2. On your phone, open `http://192.168.1.10:3000`
-3. Set `APP_URL` in `.env` to that address for email report links
+1. On your **laptop**, run `npm run dev` (or `npm run dev:lan` to print URLs in the terminal)
+2. Open **Settings → Local & Mobile Access** — copy the phone URL shown there
+3. On your **phone** (same Wi‑Fi), paste that URL in Safari or Chrome (e.g. `http://192.168.1.10:3000`)
+4. Set `APP_URL` in `.env` to the phone URL so email report links work from mobile
 
-The UI uses a mobile-friendly sidebar drawer and responsive layouts for smaller screens.
+If the phone cannot connect, allow port **3000** through your laptop firewall (macOS: System Settings → Network → Firewall).
 
 For richer sample data (line items, backlog, deliveries):
 

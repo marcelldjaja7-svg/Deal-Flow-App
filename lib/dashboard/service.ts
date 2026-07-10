@@ -1,9 +1,12 @@
 import prisma from "@/lib/prisma";
 
 import {
+  ACTIVE_PIPELINE_PROGRESS,
+  CLOSED_DEAL_PROGRESS,
   DEAL_PROGRESS_LABELS,
   LOST_REASON_LABELS,
   SUPPLIER_STATUS_LABELS,
+  WON_DEAL_PROGRESS,
 } from "@/lib/deals/constants";
 
 function monthKey(date: Date) {
@@ -53,24 +56,42 @@ export async function getDashboardData() {
     inDeliveryCount,
     lostReasonGroups,
     overdueNextActionCount,
+    upcomingFollowUps,
   ] = await Promise.all([
-    prisma.deal.count({ where: { status: "open", isBacklogged: false } }),
+    prisma.deal.count({
+      where: {
+        progress: { notIn: CLOSED_DEAL_PROGRESS },
+        isBacklogged: false,
+      },
+    }),
     prisma.deal.aggregate({
-      where: { status: "open", isBacklogged: false },
+      where: {
+        progress: { notIn: CLOSED_DEAL_PROGRESS },
+        isBacklogged: false,
+      },
       _sum: { dealTotal: true },
       _avg: { dealTotal: true },
     }),
     prisma.deal.count({
-      where: { status: "won", wonDate: { gte: monthStart } },
+      where: {
+        progress: { in: WON_DEAL_PROGRESS },
+        wonDate: { gte: monthStart },
+      },
     }),
     prisma.deal.aggregate({
-      where: { status: "won", wonDate: { gte: monthStart } },
+      where: {
+        progress: { in: WON_DEAL_PROGRESS },
+        wonDate: { gte: monthStart },
+      },
       _sum: { dealTotal: true },
     }),
     prisma.deal.groupBy({
-      by: ["status"],
+      by: ["progress"],
       where: {
-        status: { in: ["won", "lost"] },
+        OR: [
+          { progress: { in: WON_DEAL_PROGRESS } },
+          { progress: "lost" },
+        ],
         updatedAt: { gte: ninetyDaysAgo },
       },
       _count: true,
@@ -78,15 +99,17 @@ export async function getDashboardData() {
     prisma.backlogItem.count({ where: { resolvedAt: null } }),
     prisma.deal.groupBy({
       by: ["progress"],
-      where: { status: "open", isBacklogged: false },
+      where: {
+        progress: { in: ACTIVE_PIPELINE_PROGRESS },
+        isBacklogged: false,
+      },
       _count: true,
       _sum: { dealTotal: true },
     }),
     prisma.deal.findMany({
       where: {
-        status: "won",
+        progress: { in: ["order_received", "on_delivery"] },
         deliveryEnd: { lte: fourteenDaysFromNow },
-        progress: { notIn: ["completed", "lost"] },
       },
       orderBy: { deliveryEnd: "asc" },
       take: 5,
@@ -117,7 +140,10 @@ export async function getDashboardData() {
       },
     }),
     prisma.deal.findMany({
-      where: { status: "open", isBacklogged: false },
+      where: {
+        progress: { in: ACTIVE_PIPELINE_PROGRESS },
+        isBacklogged: false,
+      },
       orderBy: { dealTotal: "desc" },
       take: 5,
       select: {
@@ -132,7 +158,10 @@ export async function getDashboardData() {
     }),
     prisma.deal.groupBy({
       by: ["brand"],
-      where: { status: "open", isBacklogged: false },
+      where: {
+        progress: { in: ACTIVE_PIPELINE_PROGRESS },
+        isBacklogged: false,
+      },
       _sum: { dealTotal: true },
       _count: true,
     }),
@@ -160,7 +189,7 @@ export async function getDashboardData() {
     }),
     prisma.deal.findMany({
       where: {
-        status: "open",
+        progress: { in: ACTIVE_PIPELINE_PROGRESS },
         isBacklogged: false,
         OR: [
           { nextActionDate: { lt: now } },
@@ -184,52 +213,65 @@ export async function getDashboardData() {
       },
     }),
     prisma.deal.findMany({
-      where: { status: "won", wonDate: { gte: sixMonthsAgo } },
+      where: {
+        progress: { in: WON_DEAL_PROGRESS },
+        wonDate: { gte: sixMonthsAgo },
+      },
       select: { wonDate: true },
     }),
     prisma.deal.findMany({
-      where: { status: "lost", updatedAt: { gte: sixMonthsAgo } },
+      where: { progress: "lost", updatedAt: { gte: sixMonthsAgo } },
       select: { updatedAt: true },
     }),
     prisma.supplierPipelineItem.count({
       where: { status: { not: "delivered" } },
     }),
     prisma.deal.count({
-      where: {
-        progress: { in: ["won", "in_delivery"] },
-        status: { not: "lost" },
-      },
+      where: { progress: "on_delivery" },
     }),
     prisma.deal.groupBy({
       by: ["lostReason"],
-      where: { status: "lost", updatedAt: { gte: ninetyDaysAgo } },
+      where: { progress: "lost", updatedAt: { gte: ninetyDaysAgo } },
       _count: true,
     }),
     prisma.deal.count({
       where: {
-        status: "open",
+        progress: { in: ACTIVE_PIPELINE_PROGRESS },
         isBacklogged: false,
         nextActionDate: { lt: now },
       },
     }),
+    prisma.deal.findMany({
+      where: {
+        progress: { in: ACTIVE_PIPELINE_PROGRESS },
+        isBacklogged: false,
+        nextActionDate: { gte: now, lte: fourteenDaysFromNow },
+      },
+      orderBy: { nextActionDate: "asc" },
+      take: 8,
+      select: {
+        id: true,
+        companyName: true,
+        brand: true,
+        progress: true,
+        nextActionDate: true,
+        nextActionNote: true,
+        dealTotal: true,
+        currency: true,
+      },
+    }),
   ]);
 
-  const wonCount = wonLost90.find((g) => g.status === "won")?._count ?? 0;
-  const lostCount = wonLost90.find((g) => g.status === "lost")?._count ?? 0;
+  const wonCount = wonLost90
+    .filter((g) => g.progress !== "lost")
+    .reduce((sum, g) => sum + g._count, 0);
+  const lostCount = wonLost90.find((g) => g.progress === "lost")?._count ?? 0;
   const winRate =
     wonCount + lostCount > 0
       ? Math.round((wonCount / (wonCount + lostCount)) * 100)
       : 0;
 
-  const pipelineOrder = [
-    "inquiry",
-    "quoting",
-    "negotiation",
-    "order_received",
-    "won",
-    "in_delivery",
-    "completed",
-  ] as const;
+  const pipelineOrder = [...ACTIVE_PIPELINE_PROGRESS] as const;
 
   const pipelineFunnel = pipelineOrder
     .map((stage) => {
@@ -245,20 +287,18 @@ export async function getDashboardData() {
 
   const overdueDeliveries = await prisma.deal.count({
     where: {
-      status: "won",
+      progress: { in: ["order_received", "on_delivery"] },
       deliveryEnd: { lt: now },
-      progress: { notIn: ["completed", "lost"] },
     },
   });
 
   const dueThisWeek = await prisma.deal.count({
     where: {
-      status: "won",
+      progress: { in: ["order_received", "on_delivery"] },
       deliveryEnd: {
         gte: now,
         lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
       },
-      progress: { notIn: ["completed", "lost"] },
     },
   });
 
@@ -372,6 +412,22 @@ export async function getDashboardData() {
       reason: deal.nextActionDate
         ? "Overdue follow-up"
         : "No recent activity",
+    })),
+    upcomingFollowUps: upcomingFollowUps.map((deal) => ({
+      id: deal.id,
+      companyName: deal.companyName,
+      brand: deal.brand,
+      progress: deal.progress,
+      nextActionDate: deal.nextActionDate?.toISOString() ?? null,
+      nextActionNote: deal.nextActionNote,
+      dealTotal: Number(deal.dealTotal),
+      currency: deal.currency,
+      daysUntil: deal.nextActionDate
+        ? Math.ceil(
+            (deal.nextActionDate.getTime() - now.getTime()) /
+              (24 * 60 * 60 * 1000),
+          )
+        : null,
     })),
     upcomingDeliveries: upcomingDeliveries.map((d) => ({
       id: d.id,

@@ -2,27 +2,33 @@ import type {
   BacklogPriority,
   BacklogReason,
   DealProgress,
-  DealStatus,
   LostReason,
   SupplierStatus,
 } from "@prisma/client";
 
 export const DEAL_PROGRESS_LABELS: Record<DealProgress, string> = {
   inquiry: "Inquiry",
-  quoting: "Quoting",
-  negotiation: "Negotiation",
+  quote: "Quote",
   order_received: "Order Received",
-  won: "Won",
-  in_delivery: "In Delivery",
-  completed: "Completed",
+  on_delivery: "On Delivery",
+  delivered: "Delivered",
   lost: "Lost",
 };
 
-export const DEAL_STATUS_LABELS: Record<DealStatus, string> = {
-  open: "Open",
-  won: "Won",
-  lost: "Lost",
-};
+export const CLOSED_DEAL_PROGRESS: DealProgress[] = ["delivered", "lost"];
+
+export const ACTIVE_PIPELINE_PROGRESS: DealProgress[] = [
+  "inquiry",
+  "quote",
+  "order_received",
+  "on_delivery",
+];
+
+export const WON_DEAL_PROGRESS: DealProgress[] = [
+  "order_received",
+  "on_delivery",
+  "delivered",
+];
 
 export const LOST_REASON_LABELS: Record<LostReason, string> = {
   price: "Lost on Price",
@@ -38,19 +44,14 @@ export const DEAL_PROGRESS_OPTIONS = Object.entries(DEAL_PROGRESS_LABELS).map(
   ([value, label]) => ({ value: value as DealProgress, label }),
 );
 
-export const DEAL_STATUS_OPTIONS = Object.entries(DEAL_STATUS_LABELS).map(
-  ([value, label]) => ({ value: value as DealStatus, label }),
-);
-
 export const LOST_REASON_OPTIONS = Object.entries(LOST_REASON_LABELS).map(
   ([value, label]) => ({ value: value as LostReason, label }),
 );
 
 export const DELIVERY_REQUIRED_PROGRESS: DealProgress[] = [
   "order_received",
-  "won",
-  "in_delivery",
-  "completed",
+  "on_delivery",
+  "delivered",
 ];
 
 export const SORTABLE_DEAL_FIELDS = [
@@ -58,7 +59,6 @@ export const SORTABLE_DEAL_FIELDS = [
   "pic",
   "brand",
   "progress",
-  "status",
   "dealTotal",
   "deliveryEnd",
   "nextActionDate",
@@ -106,7 +106,6 @@ export const EXCEL_DEAL_COLUMN_LABELS = {
   qty: "Qty",
   amount: "Amount",
   totalAmount: "Total Amount",
-  status: "Deal Status",
   poNumber: "PO Number",
   deliveryStatus: "Delivery Status",
   progress: "Progress",
@@ -123,7 +122,7 @@ export const DEAL_TABLE_COLUMNS = [
   "qty",
   "amount",
   "totalAmount",
-  "status",
+  "progress",
   "poNumber",
   "deliveryStatus",
 ] as const;
@@ -143,9 +142,7 @@ export const BACKLOG_PRIORITY_OPTIONS: { value: BacklogPriority; label: string }
 /** Active pipeline stages shown on the deals kanban board */
 export const KANBAN_COLUMNS: DealProgress[] = [
   "inquiry",
-  "quoting",
-  "negotiation",
+  "quote",
   "order_received",
-  "won",
-  "in_delivery",
+  "on_delivery",
 ];

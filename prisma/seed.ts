@@ -36,13 +36,12 @@ async function main() {
         location: "New York, USA",
         inquiry: "RFQ for 500 units athletic apparel",
         brand: "Nike",
-        progress: "quoting",
-        status: "open",
+        progress: "quote",
         dealTotal: 12500,
         currency: "USD",
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
-          create: [{ stage: "quoting", enteredAt: new Date() }],
+          create: [{ stage: "quote", enteredAt: new Date() }],
         },
         lineItems: {
           create: [
@@ -85,14 +84,13 @@ async function main() {
         location: "Singapore",
         inquiry: "Corporate uniform program",
         brand: "Adidas",
-        progress: "negotiation",
-        status: "open",
+        progress: "quote",
         dealTotal: 45000,
         deliveryEnd: new Date(now + 10 * day),
         currency: "USD",
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
-          create: [{ stage: "negotiation", enteredAt: new Date() }],
+          create: [{ stage: "quote", enteredAt: new Date() }],
         },
         supplierItems: {
           create: [
@@ -118,7 +116,6 @@ async function main() {
         inquiry: "Seasonal footwear allocation",
         brand: "Puma",
         progress: "inquiry",
-        status: "open",
         dealTotal: 0,
         currency: "USD",
         activities: { create: [{ actionType: "created", actor: "system" }] },
@@ -137,8 +134,7 @@ async function main() {
         location: "Los Angeles, USA",
         inquiry: "Team kit for 2026 season",
         brand: "Under Armour",
-        progress: "won",
-        status: "won",
+        progress: "on_delivery",
         dealTotal: 78000,
         wonDate: new Date(now - 14 * day),
         deliveryStart: new Date(now - 7 * day),
@@ -146,7 +142,7 @@ async function main() {
         currency: "USD",
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
-          create: [{ stage: "won", enteredAt: new Date(now - 14 * day) }],
+          create: [{ stage: "on_delivery", enteredAt: new Date(now - 14 * day) }],
         },
         supplierItems: {
           create: [
@@ -176,14 +172,13 @@ async function main() {
         location: "Dubai",
         inquiry: "Staff uniform refresh",
         brand: "Brooks Brothers",
-        progress: "quoting",
-        status: "open",
+        progress: "quote",
         dealTotal: 32000,
         isBacklogged: true,
         currency: "USD",
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
-          create: [{ stage: "quoting", enteredAt: new Date(now - 20 * day) }],
+          create: [{ stage: "quote", enteredAt: new Date(now - 20 * day) }],
         },
         backlogItem: {
           create: {
@@ -205,15 +200,14 @@ async function main() {
         location: "Mumbai",
         inquiry: "School sports equipment",
         brand: "Wilson",
-        progress: "won",
-        status: "won",
+        progress: "delivered",
         dealTotal: 18500,
         wonDate: new Date(now - 30 * day),
         deliveryEnd: new Date(now - 5 * day),
         currency: "USD",
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
-          create: [{ stage: "won", enteredAt: new Date(now - 30 * day) }],
+          create: [{ stage: "delivered", enteredAt: new Date(now - 30 * day) }],
         },
       },
     });

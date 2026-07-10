@@ -1,13 +1,10 @@
 import prisma from "@/lib/prisma";
 import { serializeDeal } from "@/lib/deals/serialize";
+import {
+  CLOSED_DEAL_PROGRESS,
+  WON_DEAL_PROGRESS,
+} from "@/lib/deals/constants";
 import type { DealProgress } from "@prisma/client";
-
-const RECEIVED_PROGRESS: DealProgress[] = [
-  "order_received",
-  "won",
-  "in_delivery",
-  "completed",
-];
 
 export type CustomerMasterRecord = {
   companyName: string;
@@ -69,8 +66,9 @@ export async function listCustomerMasterData(filters?: {
       supplierItems: deal.supplierItems,
     });
 
-    const isReceived = RECEIVED_PROGRESS.includes(deal.progress);
-    const isOpen = deal.status === "open" && !deal.isBacklogged;
+    const isReceived = WON_DEAL_PROGRESS.includes(deal.progress);
+    const isOpen =
+      !CLOSED_DEAL_PROGRESS.includes(deal.progress) && !deal.isBacklogged;
 
     const existing = grouped.get(key);
     if (!existing) {

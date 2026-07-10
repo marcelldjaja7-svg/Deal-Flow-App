@@ -1,6 +1,5 @@
 import {
   DealProgress,
-  DealStatus,
   LostReason,
 } from "@prisma/client";
 
@@ -63,13 +62,9 @@ export function validateDealInput(
   }
 
   const progress = input.progress ?? "inquiry";
-  const status = input.status ?? "open";
 
   if (input.progress !== undefined && !isEnumValue(input.progress, DealProgress)) {
     errors.progress = "Invalid progress stage";
-  }
-  if (input.status !== undefined && !isEnumValue(input.status, DealStatus)) {
-    errors.status = "Invalid status";
   }
   if (
     input.lostReason !== undefined &&
@@ -83,11 +78,15 @@ export function validateDealInput(
     errors.contactEmail = "Invalid email format";
   }
 
-  if (status === "lost" && !input.lostReason) {
-    errors.lostReason = "Lost reason is required";
+  if (
+    input.dealTotal !== undefined &&
+    (Number.isNaN(Number(input.dealTotal)) || Number(input.dealTotal) < 0)
+  ) {
+    errors.dealTotal = "Deal total must be zero or positive";
   }
-  if (status === "won" && !input.wonDate) {
-    // wonDate defaults to today on create when status is won
+
+  if (progress === "lost" && !input.lostReason) {
+    errors.lostReason = "Lost reason is required";
   }
 
   const deliveryStart = parseOptionalDate(input.deliveryStart, "deliveryStart", errors);
@@ -116,12 +115,13 @@ export function validateDealInput(
       inquiry: input.inquiry?.trim() || null,
       brand: input.brand?.trim() || null,
       progress,
-      status,
       wonDate: wonDate?.toISOString() ?? null,
       lostReason: input.lostReason ?? null,
       deliveryStart: deliveryStart?.toISOString() ?? null,
       deliveryEnd: deliveryEnd?.toISOString() ?? null,
       deliveryNotes: input.deliveryNotes?.trim() || null,
+      poNumber: input.poNumber?.trim() || null,
+      dealTotal: input.dealTotal,
       currency: input.currency?.trim() || "USD",
       nextActionDate: nextActionDate?.toISOString() ?? null,
       nextActionNote: input.nextActionNote?.trim() || null,
@@ -140,15 +140,12 @@ export function validateBulkUpdateInput(
     errors.ids = "At least one deal must be selected";
   }
 
-  if (!input.progress && !input.status) {
-    errors.general = "Provide progress or status to update";
+  if (!input.progress) {
+    errors.general = "Provide progress to update";
   }
 
   if (input.progress && !isEnumValue(input.progress, DealProgress)) {
     errors.progress = "Invalid progress stage";
-  }
-  if (input.status && !isEnumValue(input.status, DealStatus)) {
-    errors.status = "Invalid status";
   }
 
   if (Object.keys(errors).length > 0) {
@@ -160,7 +157,6 @@ export function validateBulkUpdateInput(
     data: {
       ids: input.ids ?? [],
       progress: input.progress,
-      status: input.status,
     },
   };
 }

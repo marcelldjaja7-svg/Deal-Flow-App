@@ -2,19 +2,17 @@ import type { DealProgress, LostReason } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
 import {
+  ACTIVE_PIPELINE_PROGRESS,
   DEAL_PROGRESS_LABELS,
   LOST_REASON_LABELS,
   SUPPLIER_STATUS_LABELS,
+  WON_DEAL_PROGRESS,
 } from "@/lib/deals/constants";
 
 const PIPELINE_STAGES: DealProgress[] = [
-  "inquiry",
-  "quoting",
-  "negotiation",
-  "order_received",
-  "won",
-  "in_delivery",
-  "completed",
+  ...ACTIVE_PIPELINE_PROGRESS,
+  "delivered",
+  "lost",
 ];
 
 function daysBetween(start: Date, end: Date) {
@@ -45,14 +43,17 @@ export async function getAnalyticsData(periodDays = 90) {
     }),
     prisma.deal.groupBy({
       by: ["progress"],
-      where: { status: "open", isBacklogged: false },
+      where: {
+        progress: { in: ACTIVE_PIPELINE_PROGRESS },
+        isBacklogged: false,
+      },
       _count: true,
       _sum: { dealTotal: true },
     }),
     prisma.deal.groupBy({
       by: ["lostReason"],
       where: {
-        status: "lost",
+        progress: "lost",
         lostReason: { not: null },
         updatedAt: { gte: periodStart },
       },
@@ -72,10 +73,13 @@ export async function getAnalyticsData(periodDays = 90) {
       },
     }),
     prisma.deal.count({
-      where: { status: "won", wonDate: { gte: periodStart } },
+      where: {
+        progress: { in: WON_DEAL_PROGRESS },
+        wonDate: { gte: periodStart },
+      },
     }),
     prisma.deal.count({
-      where: { status: "lost", updatedAt: { gte: periodStart } },
+      where: { progress: "lost", updatedAt: { gte: periodStart } },
     }),
   ]);
 

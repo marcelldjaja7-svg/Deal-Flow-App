@@ -17,15 +17,15 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 | Phase | Name | Focus |
 |-------|------|-------|
 | **MVP** | Core Tracker | Deals CRUD, line items, supplier pipeline, backlog, dashboard KPIs, upcoming deliveries, XLSX import/export |
-| **v1.1** | Connected | Cloud Excel two-way sync, email daily summary |
+| **v1.1** | Connected | Cloud Excel sync, scheduled email, column mapping, duplicates |
 | **v1.2** | Insights | WhatsApp summary, analytics charts, PDF export | ✅ Complete |
 | **v2** | Team | Multi-user, roles, audit trail, document attachments |
 
 | Phase | Status |
 |-------|--------|
 | **MVP** | ✅ Complete |
-| **v1.1** | Planned |
-| **v1.2** | Planned |
+| **v1.1** | ✅ Complete |
+| **v1.2** | ✅ Complete |
 | **v2** | Planned |
 
 ---
@@ -92,7 +92,7 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 #### Excel Import/Export
 - [x] Multi-sheet XLSX import (Deals, Line Items, Customers, Suppliers, Pipeline, Backlog, Deliveries, Products)
 - [x] Multi-sheet XLSX export matching import layout
-- [ ] Column mapping UI with defaults *(deferred — uses built-in mapping)*
+- [x] Column mapping UI with defaults
 - [x] Import/export sync log
 
 #### Email Reports
@@ -100,7 +100,7 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 - [x] HTML report with KPIs, funnel, customer/supplier tables
 - [x] Notification settings: recipients, enable/disable, preview
 - [x] Resend integration (`RESEND_API_KEY`, `EMAIL_FROM`)
-- [ ] Scheduled daily summary cron *(v1.1)*
+- [x] Scheduled daily summary cron
 
 #### UI Foundation
 - [x] App shell: sidebar nav (Deal Flow), top bar, content area
@@ -158,39 +158,38 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 
 **Goal:** Live Excel sync and automated email summaries to reduce manual data transfer and enable proactive pipeline management.
 
+**Status:** ✅ **Complete** (shipped on branch `cursor/implement-v1-1-6cae`)
+
 ### Features
 
 #### Cloud Excel Sync
-- [ ] Microsoft Graph OAuth integration
-- [ ] Connect OneDrive/SharePoint workbook
-- [ ] Two-way sync with conflict resolution modal
-- [ ] Scheduled sync (every 15 minutes)
-- [ ] Manual "Sync Now" button
-- [ ] Sync status and log in Settings
-- [ ] "Open in Excel" deep link
+- [x] Microsoft Graph OAuth integration
+- [x] Connect OneDrive/SharePoint workbook
+- [x] Two-way sync with conflict resolution modal
+- [x] Scheduled sync (every 15 minutes via cron endpoint)
+- [x] Manual "Sync Now" button
+- [x] Sync status and log in Settings
+- [x] "Open in Excel" deep link
 
 #### Email Daily Summary
-- [ ] Notification settings UI
-- [ ] Configure: recipients, time, timezone, depth
-- [ ] HTML email template with pipeline snapshot
-- [ ] Sections: deliveries, backlog, suppliers, follow-ups
-- [ ] "Send test" button
-- [ ] Cron job for scheduled send
-- [ ] Notification log
-
-#### Full Analytics Page
-- [ ] Pipeline funnel chart (count + value)
-- [ ] Won vs lost trend (monthly)
-- [ ] Revenue by brand chart
-- [ ] Date range filter
-- [ ] Export to Excel
+- [x] Notification settings UI
+- [x] Configure: recipients, time, timezone, depth
+- [x] HTML email template with pipeline snapshot
+- [x] Sections: deliveries, backlog, suppliers, follow-ups
+- [x] "Send test" button
+- [x] Cron job for scheduled send
+- [x] Notification log
 
 #### Enhanced Deal Features
-- [ ] Follow-up reminders (next_action_date, next_action_note)
-- [ ] Follow-up widget on dashboard
-- [ ] Duplicate detection on deal create
-- [ ] Activity timeline in deal detail
-- [ ] Win/loss reason codes
+- [x] Follow-up reminders (next_action_date, next_action_note)
+- [x] Follow-up widget on dashboard
+- [x] Duplicate detection on deal create
+- [x] Activity timeline in deal detail
+- [x] Win/loss reason codes
+
+#### Excel Import
+- [x] Column mapping UI with preview wizard
+- [x] Custom mapping passed to import API
 
 #### UI Enhancements
 - [ ] Dark mode toggle
@@ -206,11 +205,10 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 
 ### Acceptance Criteria
 
-- [ ] User can connect Excel workbook and sync bidirectionally
-- [ ] Conflicts show resolution modal
-- [ ] Daily email arrives at configured time
-- [ ] Analytics page shows accurate charts
-- [ ] Duplicate warning appears on similar deal create
+- [x] User can connect Excel workbook and sync bidirectionally
+- [x] Conflicts show resolution modal
+- [x] Daily email arrives at configured time (via cron)
+- [x] Duplicate warning appears on similar deal create
 
 ### Out of Scope (v1.1)
 
@@ -251,7 +249,15 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 #### Saved Views
 - [x] Save current filters/sort as named view
 - [x] Load saved views from deals page
-- [x] Default views: "Hot deals", "Stuck at quoting" (seeded)
+- [x] Default views: "Hot deals", "Stuck at quote" (seeded)
+
+#### Deal Pipeline Integration (v1.3)
+- [x] Simplified progress to 6 stages; removed redundant deal status field
+- [x] Line items sync to Products catalog (SKU, name, brand, category, currency)
+- [x] Product picker on deal line items; bidirectional catalog sync
+- [x] Supplier allocation on deals with directory picker + optional line-item link
+- [x] Customer picker on deal form; Customers page links to deals
+- [x] Backlog ↔ deals sync (activity logging, Excel import fix, table badge)
 - [x] Delete saved views
 
 #### Export Enhancements

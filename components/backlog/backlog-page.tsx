@@ -86,7 +86,7 @@ export function BacklogPage() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-white shadow-[var(--shadow-md)]">
+      <div className="overflow-hidden surface">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-[11px] uppercase text-[var(--color-text-secondary)]">
             <tr>

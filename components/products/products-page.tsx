@@ -210,7 +210,7 @@ export function ProductsPage() {
         />
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-[var(--color-border-subtle)] bg-white shadow-[var(--shadow-md)]">
+      <div className="overflow-x-auto surface">
         <table className="min-w-[960px] w-full text-left text-sm">
           <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-xs uppercase tracking-wide text-[var(--color-text-tertiary)]">
             <tr>

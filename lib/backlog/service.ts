@@ -92,6 +92,15 @@ export async function addToBacklog(input: {
       where: { id: input.dealId },
       data: { isBacklogged: true },
     });
+    await tx.dealActivity.create({
+      data: {
+        dealId: input.dealId,
+        actionType: "updated",
+        fieldName: "backlog",
+        newValue: "Added to backlog",
+        actor: "system",
+      },
+    });
   });
 
   return { success: true as const };
@@ -112,6 +121,15 @@ export async function promoteFromBacklog(backlogId: string) {
       where: { id: item.dealId },
       data: { isBacklogged: false },
     });
+    await tx.dealActivity.create({
+      data: {
+        dealId: item.dealId,
+        actionType: "updated",
+        fieldName: "backlog",
+        newValue: "Promoted from backlog",
+        actor: "system",
+      },
+    });
   });
 
   return { success: true as const };
@@ -128,6 +146,15 @@ export async function removeBacklogItem(backlogId: string) {
     await tx.deal.update({
       where: { id: item.dealId },
       data: { isBacklogged: false },
+    });
+    await tx.dealActivity.create({
+      data: {
+        dealId: item.dealId,
+        actionType: "updated",
+        fieldName: "backlog",
+        newValue: "Removed from backlog",
+        actor: "system",
+      },
     });
   });
 

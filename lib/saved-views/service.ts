@@ -39,13 +39,13 @@ export async function seedDefaultSavedViews() {
     {
       name: "Hot deals",
       entityType: "deals",
-      filters: { status: "open", progress: "negotiation" },
+      filters: { progress: "quote" },
       sort: { field: "dealTotal", order: "desc" },
     },
     {
       name: "Stuck at quoting",
       entityType: "deals",
-      filters: { status: "open", progress: "quoting" },
+      filters: { progress: "quote" },
       sort: { field: "updatedAt", order: "asc" },
     },
   ];

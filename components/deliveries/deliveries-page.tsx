@@ -4,8 +4,10 @@ import type { DealProgress } from "@prisma/client";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useState } from "react";
 
+import { OperationsCrossNav } from "@/components/operations/operations-cross-nav";
 import { Select } from "@/components/shared/select";
 import { StatusPill } from "@/components/shared/status-pill";
+import { PROCUREMENT_STATE_LABELS, type ProcurementState } from "@/lib/deals/procurement";
 import { formatCurrency, formatDate } from "@/lib/format";
 
 type SupplierRiskItem = {
@@ -29,6 +31,7 @@ type DeliveryItem = {
   severity: "overdue" | "due_this_week" | "due_next_week";
   supplierRisk: SupplierRiskItem[];
   atRisk: boolean;
+  procurementState: ProcurementState;
 };
 
 export function DeliveriesPage() {
@@ -80,10 +83,13 @@ export function DeliveriesPage() {
             Upcoming Deliveries
           </h1>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Deals approaching or past their delivery deadline.
+            Active deals with customer delivery deadlines — excludes backlogged
+            deals; supplier risk rolls up from the same pipeline data.
           </p>
         </div>
-        <Select
+        <div className="flex flex-wrap items-end gap-3">
+          <OperationsCrossNav active="/deliveries" />
+          <Select
           label="Alert window"
           value={windowDays}
           onChange={(e) => setWindowDays(e.target.value)}
@@ -94,6 +100,7 @@ export function DeliveriesPage() {
           ]}
           className="w-36"
         />
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
@@ -124,6 +131,7 @@ export function DeliveriesPage() {
               <th className="px-4 py-3">Delivery End</th>
               <th className="px-4 py-3">Days</th>
               <th className="px-4 py-3">Progress</th>
+              <th className="px-4 py-3">Procurement</th>
               <th className="px-4 py-3">Risk</th>
               <th className="px-4 py-3 text-right">Total</th>
             </tr>
@@ -131,13 +139,13 @@ export function DeliveriesPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-[var(--color-text-secondary)]">
+                <td colSpan={8} className="px-4 py-8 text-center text-[var(--color-text-secondary)]">
                   Loading...
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-[var(--color-text-secondary)]">
+                <td colSpan={8} className="px-4 py-10 text-center text-[var(--color-text-secondary)]">
                   No upcoming deliveries in this window.
                 </td>
               </tr>
@@ -177,6 +185,15 @@ export function DeliveriesPage() {
                     <td className="px-4 py-3">
                       <StatusPill kind="progress" value={item.progress} />
                     </td>
+                    <td className="px-4 py-3 text-xs text-[var(--color-text-secondary)]">
+                      {PROCUREMENT_STATE_LABELS[item.procurementState]}
+                      <Link
+                        href={`/suppliers?search=${encodeURIComponent(item.companyName)}`}
+                        className="mt-0.5 block text-[var(--color-accent)] hover:underline"
+                      >
+                        View suppliers
+                      </Link>
+                    </td>
                     <td className="px-4 py-3">
                       {item.atRisk ? (
                         <button
@@ -201,7 +218,7 @@ export function DeliveriesPage() {
                   </tr>
                   {expandedId === item.id && item.supplierRisk.length > 0 ? (
                     <tr className="bg-[var(--color-bg-secondary)]">
-                      <td colSpan={7} className="px-4 py-3">
+                      <td colSpan={8} className="px-4 py-3">
                         <ul className="space-y-1 text-xs text-[var(--color-text-secondary)]">
                           {item.supplierRisk.map((risk) => (
                             <li key={risk.id}>

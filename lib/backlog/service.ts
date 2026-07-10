@@ -1,6 +1,7 @@
 import type { BacklogPriority, BacklogReason, Prisma } from "@prisma/client";
 
 import { assertBacklogConsistency } from "@/lib/backlog/consistency";
+import { deriveProcurementState } from "@/lib/deals/procurement";
 import prisma from "@/lib/prisma";
 
 export async function listBacklogItems() {
@@ -17,6 +18,9 @@ export async function listBacklogItems() {
           progress: true,
           dealTotal: true,
           currency: true,
+          deliveryEnd: true,
+          isBacklogged: true,
+          supplierItems: { select: { status: true } },
         },
       },
     },
@@ -24,23 +28,31 @@ export async function listBacklogItems() {
 
   const now = Date.now();
 
-  return items.map((item) => ({
-    id: item.id,
-    dealId: item.dealId,
-    reason: item.reason,
-    priority: item.priority,
-    notes: item.notes,
-    followUpDate: item.followUpDate?.toISOString() ?? null,
-    owner: item.owner,
-    createdAt: item.createdAt.toISOString(),
-    daysInBacklog: Math.floor(
-      (now - item.createdAt.getTime()) / (24 * 60 * 60 * 1000),
-    ),
-    deal: {
-      ...item.deal,
-      dealTotal: Number(item.deal.dealTotal),
-    },
-  }));
+  return items.map((item) => {
+    const { supplierItems, deliveryEnd, dealTotal, ...dealFields } = item.deal;
+    return {
+      id: item.id,
+      dealId: item.dealId,
+      reason: item.reason,
+      priority: item.priority,
+      notes: item.notes,
+      followUpDate: item.followUpDate?.toISOString() ?? null,
+      owner: item.owner,
+      createdAt: item.createdAt.toISOString(),
+      daysInBacklog: Math.floor(
+        (now - item.createdAt.getTime()) / (24 * 60 * 60 * 1000),
+      ),
+      deal: {
+        ...dealFields,
+        dealTotal: Number(dealTotal),
+        deliveryEnd: deliveryEnd?.toISOString() ?? null,
+        procurementState: deriveProcurementState(supplierItems),
+        waitingSupplierCount: supplierItems.filter(
+          (s) => s.status === "waiting_quote",
+        ).length,
+      },
+    };
+  });
 }
 
 type BacklogUpsertInput = {

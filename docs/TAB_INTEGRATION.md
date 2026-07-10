@@ -111,7 +111,22 @@ Run: `npm run verify:integration`
 
 ---
 
-## 8. Deferred (out of scope)
+## 8. Operations tabs — redundancy map
+
+| Redundancy (before) | Resolution |
+|---------------------|------------|
+| Supplier status counts duplicated on Dashboard + Supplier Pipeline | Shared `getSupplierStatusCounts()` in `lib/operations/shared.ts` |
+| Stuck-supplier threshold hardcoded in 4 services | Single `getStuckCutoffDate()` + `DEFAULT_SUPPLIER_STUCK_DAYS` |
+| Upcoming deliveries queried separately on Dashboard vs Deliveries tab | Dashboard uses `listUpcomingDeliveries(14)` |
+| Nav delivery badge used separate count queries | Badge uses same delivery window summary |
+| Operations tabs showed isolated columns (no deal progress on suppliers, no suppliers on backlog) | Cross-dataset columns + `OperationsCrossNav` on all three pages |
+| Backlogged deals could appear on Deliveries | Deliveries list excludes `isBacklogged` deals |
+
+Each Operations tab is a **filtered projection** of the deal aggregate; enriched columns link back to Deals, Backlog, Supplier Pipeline, and Deliveries via `dealId` and cross-nav.
+
+---
+
+## 9. Deferred (out of scope)
 
 - SQLite DB trigger for `isBacklogged` (app invariant sufficient for v1)
 - Full supplier status FSM + auto-date capture

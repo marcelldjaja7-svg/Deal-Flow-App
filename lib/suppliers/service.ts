@@ -1,9 +1,17 @@
 import prisma from "@/lib/prisma";
+import { deriveProcurementState } from "@/lib/deals/procurement";
+import {
+  DEFAULT_SUPPLIER_STUCK_DAYS,
+  getStuckCutoffDate,
+  getSupplierStatusCounts,
+  isSupplierItemStuck,
+} from "@/lib/operations/shared";
 
 export async function listSupplierPipeline(filters?: {
   status?: string;
   supplier?: string;
   search?: string;
+  stuckDays?: number;
 }) {
   const where: Record<string, unknown> = {};
 
@@ -18,45 +26,60 @@ export async function listSupplierPipeline(filters?: {
     ];
   }
 
+  const stuckDays = filters?.stuckDays ?? DEFAULT_SUPPLIER_STUCK_DAYS;
+  const stuckCutoff = getStuckCutoffDate(stuckDays);
+
   const items = await prisma.supplierPipelineItem.findMany({
     where,
     orderBy: { updatedAt: "desc" },
     include: {
       deal: {
-        select: { id: true, companyName: true },
+        select: {
+          id: true,
+          companyName: true,
+          progress: true,
+          isBacklogged: true,
+          deliveryEnd: true,
+          supplierItems: { select: { status: true } },
+        },
       },
+      supplierMaster: { select: { id: true, companyName: true } },
     },
   });
 
   const now = Date.now();
-  const stuckThreshold = 7 * 24 * 60 * 60 * 1000;
-
-  const statusCounts = await prisma.supplierPipelineItem.groupBy({
-    by: ["status"],
-    _count: true,
-  });
+  const statusCounts = await getSupplierStatusCounts();
 
   return {
-    items: items.map((item) => ({
-      id: item.id,
-      dealId: item.dealId,
-      dealCompany: item.deal?.companyName ?? null,
-      supplierName: item.supplierName,
-      itemDescription: item.itemDescription,
-      status: item.status,
-      poNumber: item.poNumber,
-      expectedDeliveryDate: item.expectedDeliveryDate?.toISOString() ?? null,
-      actualDeliveryDate: item.actualDeliveryDate?.toISOString() ?? null,
-      daysInStatus: Math.floor(
-        (now - item.updatedAt.getTime()) / (24 * 60 * 60 * 1000),
-      ),
-      isStuck:
-        item.status !== "delivered" &&
-        now - item.updatedAt.getTime() > stuckThreshold,
-      updatedAt: item.updatedAt.toISOString(),
-    })),
-    statusCounts: Object.fromEntries(
-      statusCounts.map((s) => [s.status, s._count]),
-    ),
+    items: items.map((item) => {
+      const deal = item.deal;
+      const procurementState = deal
+        ? deriveProcurementState(deal.supplierItems)
+        : null;
+
+      return {
+        id: item.id,
+        dealId: item.dealId,
+        dealCompany: deal?.companyName ?? null,
+        dealProgress: deal?.progress ?? null,
+        dealIsBacklogged: deal?.isBacklogged ?? false,
+        dealDeliveryEnd: deal?.deliveryEnd?.toISOString() ?? null,
+        procurementState,
+        supplierMasterId: item.supplierMasterId,
+        supplierDirectoryName: item.supplierMaster?.companyName ?? null,
+        supplierName: item.supplierName,
+        itemDescription: item.itemDescription,
+        status: item.status,
+        poNumber: item.poNumber,
+        expectedDeliveryDate: item.expectedDeliveryDate?.toISOString() ?? null,
+        actualDeliveryDate: item.actualDeliveryDate?.toISOString() ?? null,
+        daysInStatus: Math.floor(
+          (now - item.updatedAt.getTime()) / (24 * 60 * 60 * 1000),
+        ),
+        isStuck: isSupplierItemStuck(item, stuckCutoff),
+        updatedAt: item.updatedAt.toISOString(),
+      };
+    }),
+    statusCounts,
   };
 }

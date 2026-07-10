@@ -1,6 +1,8 @@
 import prisma from "@/lib/prisma";
 import { DELIVERY_REQUIRED_PROGRESS } from "@/lib/deals/constants";
+import { deriveProcurementState } from "@/lib/deals/procurement";
 import { assessSupplierRisk, type SupplierRiskItem } from "@/lib/deliveries/risk";
+import { DEFAULT_SUPPLIER_STUCK_DAYS, getStuckCutoffDate } from "@/lib/operations/shared";
 
 export type DeliverySeverity = "overdue" | "due_this_week" | "due_next_week";
 
@@ -11,10 +13,11 @@ export async function listUpcomingDeliveries(windowDays = 14) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const windowEnd = new Date(today.getTime() + windowDays * 24 * 60 * 60 * 1000);
   const weekEnd = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const stuckCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const stuckCutoff = getStuckCutoffDate(DEFAULT_SUPPLIER_STUCK_DAYS);
 
   const deals = await prisma.deal.findMany({
     where: {
+      isBacklogged: false,
       deliveryEnd: { not: null, lte: windowEnd },
       progress: {
         in: DELIVERY_REQUIRED_PROGRESS.filter((p) => p !== "delivered"),
@@ -29,6 +32,7 @@ export async function listUpcomingDeliveries(windowDays = 14) {
       deliveryStart: true,
       deliveryEnd: true,
       progress: true,
+      isBacklogged: true,
       dealTotal: true,
       currency: true,
       supplierItems: {
@@ -68,6 +72,8 @@ export async function listUpcomingDeliveries(windowDays = 14) {
       deliveryStart: deal.deliveryStart?.toISOString() ?? null,
       deliveryEnd: end.toISOString(),
       progress: deal.progress,
+      isBacklogged: deal.isBacklogged,
+      procurementState: deriveProcurementState(deal.supplierItems),
       dealTotal: Number(deal.dealTotal),
       currency: deal.currency,
       daysRemaining,

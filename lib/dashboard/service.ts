@@ -5,9 +5,14 @@ import {
   CLOSED_DEAL_PROGRESS,
   DEAL_PROGRESS_LABELS,
   LOST_REASON_LABELS,
-  SUPPLIER_STATUS_LABELS,
   WON_DEAL_PROGRESS,
 } from "@/lib/deals/constants";
+import { listUpcomingDeliveries } from "@/lib/deliveries/service";
+import {
+  countStuckSupplierItems,
+  getStuckCutoffDate,
+  getSupplierStatusBreakdown,
+} from "@/lib/operations/shared";
 
 function monthKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
@@ -30,7 +35,7 @@ export async function getDashboardData() {
   const ninetyDaysAgo = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
   const fourteenDaysFromNow = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
-  const stuckCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const stuckCutoff = getStuckCutoffDate();
   const staleCutoff = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
   const [
@@ -41,13 +46,9 @@ export async function getDashboardData() {
     wonLost90,
     backlogCount,
     pipelineGroups,
-    upcomingDeliveries,
     backlogHighlights,
-    stuckSuppliersCount,
     topDeals,
     revenueByBrand,
-    supplierStatusGroups,
-    stuckSupplierItems,
     recentActivities,
     attentionDeals,
     wonDealsSixMonths,
@@ -57,6 +58,10 @@ export async function getDashboardData() {
     lostReasonGroups,
     overdueNextActionCount,
     upcomingFollowUps,
+    deliveriesWindow,
+    supplierBreakdown,
+    stuckSuppliersCount,
+    stuckSupplierItems,
   ] = await Promise.all([
     prisma.deal.count({
       where: {
@@ -106,23 +111,6 @@ export async function getDashboardData() {
       _count: true,
       _sum: { dealTotal: true },
     }),
-    prisma.deal.findMany({
-      where: {
-        progress: { in: ["order_received", "on_delivery"] },
-        deliveryEnd: { lte: fourteenDaysFromNow },
-      },
-      orderBy: { deliveryEnd: "asc" },
-      take: 5,
-      select: {
-        id: true,
-        companyName: true,
-        brand: true,
-        deliveryEnd: true,
-        progress: true,
-        dealTotal: true,
-        currency: true,
-      },
-    }),
     prisma.backlogItem.findMany({
       where: { resolvedAt: null },
       orderBy: [{ priority: "desc" }, { followUpDate: "asc" }],
@@ -131,12 +119,6 @@ export async function getDashboardData() {
         deal: {
           select: { id: true, companyName: true, brand: true },
         },
-      },
-    }),
-    prisma.supplierPipelineItem.count({
-      where: {
-        status: { not: "delivered" },
-        updatedAt: { lt: stuckCutoff },
       },
     }),
     prisma.deal.findMany({
@@ -164,21 +146,6 @@ export async function getDashboardData() {
       },
       _sum: { dealTotal: true },
       _count: true,
-    }),
-    prisma.supplierPipelineItem.groupBy({
-      by: ["status"],
-      _count: true,
-    }),
-    prisma.supplierPipelineItem.findMany({
-      where: {
-        status: { not: "delivered" },
-        updatedAt: { lt: stuckCutoff },
-      },
-      orderBy: { updatedAt: "asc" },
-      take: 5,
-      include: {
-        deal: { select: { id: true, companyName: true } },
-      },
     }),
     prisma.dealActivity.findMany({
       orderBy: { createdAt: "desc" },
@@ -260,6 +227,20 @@ export async function getDashboardData() {
         currency: true,
       },
     }),
+    listUpcomingDeliveries(14),
+    getSupplierStatusBreakdown(),
+    countStuckSupplierItems(),
+    prisma.supplierPipelineItem.findMany({
+      where: {
+        status: { not: "delivered" },
+        updatedAt: { lt: stuckCutoff },
+      },
+      orderBy: { updatedAt: "asc" },
+      take: 5,
+      include: {
+        deal: { select: { id: true, companyName: true } },
+      },
+    }),
   ]);
 
   const wonCount = wonLost90
@@ -284,23 +265,6 @@ export async function getDashboardData() {
       };
     })
     .filter((s) => s.count > 0);
-
-  const overdueDeliveries = await prisma.deal.count({
-    where: {
-      progress: { in: ["order_received", "on_delivery"] },
-      deliveryEnd: { lt: now },
-    },
-  });
-
-  const dueThisWeek = await prisma.deal.count({
-    where: {
-      progress: { in: ["order_received", "on_delivery"] },
-      deliveryEnd: {
-        gte: now,
-        lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-      },
-    },
-  });
 
   const months = buildLastSixMonths(now);
   const wonByMonth = new Map<string, number>();
@@ -339,16 +303,7 @@ export async function getDashboardData() {
 
   const brandMax = Math.max(...brandBreakdown.map((b) => b.value), 1);
 
-  const supplierBreakdown = (
-    ["waiting_quote", "po_issued", "on_delivery", "delivered"] as const
-  ).map((status) => {
-    const group = supplierStatusGroups.find((g) => g.status === status);
-    return {
-      status,
-      label: SUPPLIER_STATUS_LABELS[status],
-      count: group?._count ?? 0,
-    };
-  });
+  const upcomingDeliveries = deliveriesWindow.items.slice(0, 5);
 
   const lostReasonBreakdown = lostReasonGroups
     .filter((group) => group.lostReason)
@@ -433,15 +388,11 @@ export async function getDashboardData() {
       id: d.id,
       companyName: d.companyName,
       brand: d.brand,
-      deliveryEnd: d.deliveryEnd?.toISOString() ?? null,
+      deliveryEnd: d.deliveryEnd,
       progress: d.progress,
-      dealTotal: Number(d.dealTotal),
+      dealTotal: d.dealTotal,
       currency: d.currency,
-      daysRemaining: d.deliveryEnd
-        ? Math.ceil(
-            (d.deliveryEnd.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
-          )
-        : null,
+      daysRemaining: d.daysRemaining,
     })),
     backlogHighlights: backlogHighlights.map((b) => ({
       id: b.id,
@@ -474,7 +425,8 @@ export async function getDashboardData() {
       createdAt: activity.createdAt.toISOString(),
     })),
     navBadges: {
-      deliveries: overdueDeliveries + dueThisWeek,
+      deliveries:
+        deliveriesWindow.summary.overdue + deliveriesWindow.summary.dueThisWeek,
       backlog: backlogCount,
       suppliers: stuckSuppliersCount,
     },

@@ -1,6 +1,9 @@
 import type { SupplierStatus } from "@prisma/client";
 
-const STUCK_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000;
+import {
+  DEFAULT_SUPPLIER_STUCK_DAYS,
+  getStuckCutoffDate,
+} from "@/lib/operations/shared";
 
 export type SupplierRiskReason = "eta_after_deadline" | "stuck";
 
@@ -24,7 +27,7 @@ type SupplierRiskInput = {
 export function isSupplierAtRisk(
   item: Pick<SupplierRiskInput, "status" | "expectedDeliveryDate" | "updatedAt">,
   dealDeliveryEnd: Date,
-  stuckCutoff: Date = new Date(Date.now() - STUCK_THRESHOLD_MS),
+  stuckCutoff: Date = getStuckCutoffDate(DEFAULT_SUPPLIER_STUCK_DAYS),
 ): boolean {
   if (item.status === "delivered") return false;
   if (
@@ -39,7 +42,7 @@ export function isSupplierAtRisk(
 export function assessSupplierRisk(
   item: SupplierRiskInput,
   dealDeliveryEnd: Date,
-  stuckCutoff: Date = new Date(Date.now() - STUCK_THRESHOLD_MS),
+  stuckCutoff: Date = getStuckCutoffDate(DEFAULT_SUPPLIER_STUCK_DAYS),
 ): SupplierRiskItem | null {
   if (item.status === "delivered") return null;
 

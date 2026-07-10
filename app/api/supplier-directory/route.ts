@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
     const progress = params.get("progress");
-    const items = await listSupplierMasters({
+    const result = await listSupplierMasters({
       search: params.get("search") ?? undefined,
       progress:
         progress &&
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
           ? (progress as SupplierStatus)
           : undefined,
     });
-    return jsonOk({ data: items });
+    return jsonOk(result);
   } catch (error) {
     console.error("GET /api/supplier-directory failed:", error);
     return jsonError("Failed to load supplier information", 500);

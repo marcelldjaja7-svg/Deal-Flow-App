@@ -60,6 +60,7 @@ export function DealForm({
           deliveryStart: initial.deliveryStart,
           deliveryEnd: initial.deliveryEnd,
           deliveryNotes: initial.deliveryNotes ?? "",
+          poNumber: initial.poNumber ?? "",
           currency: initial.currency,
           nextActionDate: initial.nextActionDate,
           nextActionNote: initial.nextActionNote ?? "",
@@ -118,7 +119,7 @@ export function DealForm({
           error={errors.contactEmail}
         />
         <Input
-          label="Location"
+          label="Project Location"
           name="location"
           value={form.location ?? ""}
           onChange={(event) => update("location", event.target.value)}
@@ -128,6 +129,12 @@ export function DealForm({
           name="brand"
           value={form.brand ?? ""}
           onChange={(event) => update("brand", event.target.value)}
+        />
+        <Input
+          label="PO Number"
+          name="poNumber"
+          value={form.poNumber ?? ""}
+          onChange={(event) => update("poNumber", event.target.value)}
         />
       </div>
 

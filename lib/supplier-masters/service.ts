@@ -16,20 +16,70 @@ export type SupplierMasterInput = {
   notes?: string | null;
 };
 
-function serializeSupplierMaster(record: {
-  id: string;
-  companyName: string;
-  pic: string | null;
-  contactTel: string | null;
-  contactEmail: string | null;
-  location: string | null;
-  inquiry: string | null;
-  brand: string | null;
-  progress: SupplierStatus;
-  notes: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-}) {
+const ORDER_GIVEN_STATUSES: SupplierStatus[] = [
+  "po_issued",
+  "on_delivery",
+  "delivered",
+];
+
+function aggregatePipelineItems(
+  companyName: string,
+  pipelineItems: {
+    supplierName: string;
+    status: SupplierStatus;
+    qty: { toString(): string } | null;
+    amount: { toString(): string } | null;
+    poNumber: string | null;
+    dealId: string | null;
+  }[],
+) {
+  const items = pipelineItems.filter(
+    (item) => item.supplierName.trim().toLowerCase() === companyName.trim().toLowerCase(),
+  );
+
+  const ordersGiven = items.filter((item) =>
+    ORDER_GIVEN_STATUSES.includes(item.status),
+  );
+
+  return {
+    pipelineItemCount: items.length,
+    ordersGiven: ordersGiven.length,
+    ordersGivenValue: ordersGiven.reduce(
+      (sum, item) => sum + Number(item.amount ?? 0),
+      0,
+    ),
+    totalQty: items.reduce((sum, item) => sum + Number(item.qty ?? 0), 0),
+    activePos: items.filter((item) =>
+      ["po_issued", "on_delivery"].includes(item.status),
+    ).length,
+    deliveredCount: items.filter((item) => item.status === "delivered").length,
+    waitingQuotes: items.filter((item) => item.status === "waiting_quote").length,
+    linkedDeals: new Set(items.map((item) => item.dealId).filter(Boolean)).size,
+    poNumbers: [
+      ...new Set(
+        items.map((item) => item.poNumber?.trim()).filter((value): value is string => !!value),
+      ),
+    ],
+  };
+}
+
+function serializeSupplierMaster(
+  record: {
+    id: string;
+    companyName: string;
+    pic: string | null;
+    contactTel: string | null;
+    contactEmail: string | null;
+    location: string | null;
+    inquiry: string | null;
+    brand: string | null;
+    progress: SupplierStatus;
+    notes: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  },
+  analytics: ReturnType<typeof aggregatePipelineItems>,
+) {
   return {
     id: record.id,
     companyName: record.companyName,
@@ -44,6 +94,8 @@ function serializeSupplierMaster(record: {
     notes: record.notes,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
+    ...analytics,
+    poNumber: analytics.poNumbers[0] ?? null,
   };
 }
 
@@ -70,12 +122,39 @@ export async function listSupplierMasters(filters?: {
     ];
   }
 
-  const records = await prisma.supplierMaster.findMany({
-    where,
-    orderBy: { companyName: "asc" },
-  });
+  const [records, pipelineItems] = await Promise.all([
+    prisma.supplierMaster.findMany({
+      where,
+      orderBy: { companyName: "asc" },
+    }),
+    prisma.supplierPipelineItem.findMany({
+      select: {
+        supplierName: true,
+        status: true,
+        qty: true,
+        amount: true,
+        poNumber: true,
+        dealId: true,
+      },
+    }),
+  ]);
 
-  return records.map(serializeSupplierMaster);
+  const data = records.map((record) =>
+    serializeSupplierMaster(
+      record,
+      aggregatePipelineItems(record.companyName, pipelineItems),
+    ),
+  );
+
+  const summary = {
+    supplierCount: data.length,
+    totalOrdersGiven: data.reduce((sum, row) => sum + row.ordersGiven, 0),
+    totalOrdersGivenValue: data.reduce((sum, row) => sum + row.ordersGivenValue, 0),
+    totalActivePos: data.reduce((sum, row) => sum + row.activePos, 0),
+    totalWaitingQuotes: data.reduce((sum, row) => sum + row.waitingQuotes, 0),
+  };
+
+  return { data, summary };
 }
 
 export async function createSupplierMaster(input: SupplierMasterInput) {
@@ -100,7 +179,24 @@ export async function createSupplierMaster(input: SupplierMasterInput) {
     },
   });
 
-  return { success: true as const, data: serializeSupplierMaster(record) };
+  const pipelineItems = await prisma.supplierPipelineItem.findMany({
+    select: {
+      supplierName: true,
+      status: true,
+      qty: true,
+      amount: true,
+      poNumber: true,
+      dealId: true,
+    },
+  });
+
+  return {
+    success: true as const,
+    data: serializeSupplierMaster(
+      record,
+      aggregatePipelineItems(record.companyName, pipelineItems),
+    ),
+  };
 }
 
 export async function updateSupplierMaster(
@@ -137,7 +233,24 @@ export async function updateSupplierMaster(
     },
   });
 
-  return { success: true as const, data: serializeSupplierMaster(record) };
+  const pipelineItems = await prisma.supplierPipelineItem.findMany({
+    select: {
+      supplierName: true,
+      status: true,
+      qty: true,
+      amount: true,
+      poNumber: true,
+      dealId: true,
+    },
+  });
+
+  return {
+    success: true as const,
+    data: serializeSupplierMaster(
+      record,
+      aggregatePipelineItems(record.companyName, pipelineItems),
+    ),
+  };
 }
 
 export async function deleteSupplierMaster(id: string) {

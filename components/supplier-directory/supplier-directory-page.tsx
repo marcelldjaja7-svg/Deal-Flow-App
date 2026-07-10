@@ -9,6 +9,7 @@ import { Modal } from "@/components/shared/modal";
 import { Select } from "@/components/shared/select";
 import { SupplierStatusPill } from "@/components/shared/supplier-status-pill";
 import { EXCEL_DEAL_COLUMN_LABELS, SUPPLIER_STATUS_OPTIONS } from "@/lib/deals/constants";
+import { formatCurrency } from "@/lib/format";
 
 type SupplierRecord = {
   id: string;
@@ -20,6 +21,22 @@ type SupplierRecord = {
   inquiry: string | null;
   brand: string | null;
   progress: SupplierStatus;
+  ordersGiven: number;
+  ordersGivenValue: number;
+  totalQty: number;
+  activePos: number;
+  deliveredCount: number;
+  waitingQuotes: number;
+  linkedDeals: number;
+  poNumber: string | null;
+};
+
+type SupplierSummary = {
+  supplierCount: number;
+  totalOrdersGiven: number;
+  totalOrdersGivenValue: number;
+  totalActivePos: number;
+  totalWaitingQuotes: number;
 };
 
 const emptyForm = {
@@ -35,6 +52,7 @@ const emptyForm = {
 
 export function SupplierDirectoryPage() {
   const [items, setItems] = useState<SupplierRecord[]>([]);
+  const [summary, setSummary] = useState<SupplierSummary | null>(null);
   const [search, setSearch] = useState("");
   const [progress, setProgress] = useState("");
   const [loading, setLoading] = useState(true);
@@ -52,6 +70,7 @@ export function SupplierDirectoryPage() {
     const response = await fetch(`/api/supplier-directory?${params}`);
     const json = await response.json();
     setItems(json.data ?? []);
+    setSummary(json.summary ?? null);
     setLoading(false);
   }, [search, progress]);
 
@@ -129,7 +148,7 @@ export function SupplierDirectoryPage() {
             Supplier Information
           </h1>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Supplier contact directory with the same column layout as your Excel sheet.
+            Supplier contacts with compiled orders given out from the pipeline.
           </p>
         </div>
         <Button onClick={openCreate}>+ Add Supplier</Button>
@@ -138,6 +157,29 @@ export function SupplierDirectoryPage() {
       {message ? (
         <div className="rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-3 text-sm">
           {message}
+        </div>
+      ) : null}
+
+      {summary ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+            <p className="text-sm text-[var(--color-text-secondary)]">Suppliers</p>
+            <p className="mt-1 text-2xl font-semibold">{summary.supplierCount}</p>
+          </div>
+          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+            <p className="text-sm text-[var(--color-text-secondary)]">Orders Given</p>
+            <p className="mt-1 text-2xl font-semibold">{summary.totalOrdersGiven}</p>
+          </div>
+          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+            <p className="text-sm text-[var(--color-text-secondary)]">Given Value</p>
+            <p className="mt-1 text-2xl font-semibold">
+              {formatCurrency(summary.totalOrdersGivenValue)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+            <p className="text-sm text-[var(--color-text-secondary)]">Active POs</p>
+            <p className="mt-1 text-2xl font-semibold">{summary.totalActivePos}</p>
+          </div>
         </div>
       ) : null}
 
@@ -177,19 +219,24 @@ export function SupplierDirectoryPage() {
                 <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.inquiry}</th>
                 <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.brand}</th>
                 <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.progress}</th>
+                <th className="px-4 py-3 text-right">{EXCEL_DEAL_COLUMN_LABELS.qty}</th>
+                <th className="px-4 py-3 text-right">Orders Given</th>
+                <th className="px-4 py-3 text-right">Given Value</th>
+                <th className="px-4 py-3 text-right">Active POs</th>
+                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.poNumber}</th>
                 <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-[var(--color-text-secondary)]">
+                  <td colSpan={14} className="px-4 py-8 text-center text-[var(--color-text-secondary)]">
                     Loading supplier records...
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-[var(--color-text-secondary)]">
+                  <td colSpan={14} className="px-4 py-10 text-center text-[var(--color-text-secondary)]">
                     No supplier records yet. Add your first supplier contact.
                   </td>
                 </tr>
@@ -218,6 +265,15 @@ export function SupplierDirectoryPage() {
                     </td>
                     <td className="px-4 py-3">
                       <SupplierStatusPill status={item.progress} />
+                    </td>
+                    <td className="px-4 py-3 text-right">{item.totalQty}</td>
+                    <td className="px-4 py-3 text-right">{item.ordersGiven}</td>
+                    <td className="px-4 py-3 text-right">
+                      {formatCurrency(item.ordersGivenValue)}
+                    </td>
+                    <td className="px-4 py-3 text-right">{item.activePos}</td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                      {item.poNumber ?? "—"}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">

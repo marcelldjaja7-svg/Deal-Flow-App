@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 
 import prisma from "@/lib/prisma";
+import { DEAL_STATUS_LABELS } from "@/lib/deals/constants";
 import { serializeDeal } from "@/lib/deals/serialize";
 
 const DEFAULT_COLUMN_MAP: Record<string, string> = {
@@ -73,7 +74,8 @@ export async function importDealsFromBuffer(buffer: Buffer) {
       location: getRowValue(row, ["Project Location", "Location"]) || null,
       inquiry: getRowValue(row, ["Inquiry"]) || null,
       brand: getRowValue(row, ["Brand"]) || null,
-      progress: mapProgress(row["Progress"] ?? "inquiry") as "inquiry",
+      progress: mapProgress(row["Progress"] ?? row["Deal Status"] ?? "inquiry") as "inquiry",
+      poNumber: getRowValue(row, ["PO Number"]) || null,
       excelRowId: `row-${i + 2}`,
     };
 
@@ -116,8 +118,19 @@ export async function importDealsFromBuffer(buffer: Buffer) {
 }
 
 export async function exportDealsToBuffer() {
-  const deals = await prisma.deal.findMany({ orderBy: { companyName: "asc" } });
-  const serialized = deals.map(serializeDeal);
+  const deals = await prisma.deal.findMany({
+    orderBy: { companyName: "asc" },
+    include: {
+      lineItems: { select: { qty: true, amount: true, totalAmount: true } },
+      supplierItems: { select: { poNumber: true } },
+    },
+  });
+  const serialized = deals.map((deal) =>
+    serializeDeal(deal, {
+      lineItems: deal.lineItems,
+      supplierItems: deal.supplierItems,
+    }),
+  );
 
   const exportRows = serialized.map((deal) => ({
     "Company Name": deal.companyName,
@@ -127,11 +140,13 @@ export async function exportDealsToBuffer() {
     "Project Location": deal.location ?? "",
     Inquiry: deal.inquiry ?? "",
     Brand: deal.brand ?? "",
+    Qty: deal.qty,
+    Amount: deal.amount,
+    "Total Amount": deal.totalAmount,
+    "Deal Status": DEAL_STATUS_LABELS[deal.status],
+    "PO Number": deal.poNumber ?? "",
+    "Delivery Status": deal.deliveryStatus,
     Progress: deal.progress,
-    Status: deal.status,
-    "Deal Total": deal.dealTotal,
-    "Delivery Start": deal.deliveryStart?.slice(0, 10) ?? "",
-    "Delivery End": deal.deliveryEnd?.slice(0, 10) ?? "",
   }));
 
   const worksheet = XLSX.utils.json_to_sheet(exportRows);

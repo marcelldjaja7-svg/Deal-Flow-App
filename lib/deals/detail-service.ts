@@ -35,7 +35,10 @@ export async function getDealDetail(id: string): Promise<DealDetail | null> {
   if (!deal) return null;
 
   return {
-    ...serializeDeal(deal),
+    ...serializeDeal(deal, {
+      lineItems: deal.lineItems,
+      supplierItems: deal.supplierItems,
+    }),
     lineItems: deal.lineItems.map(serializeLineItem),
     supplierItems: deal.supplierItems.map(serializeSupplierItem),
     activities: deal.activities.map(serializeActivity),

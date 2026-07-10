@@ -5,6 +5,7 @@ import type {
   SupplierPipelineItem,
 } from "@prisma/client";
 
+import { getDeliveryStatusLabel } from "./delivery-status";
 import type {
   ActivityDto,
   DealListItem,
@@ -25,7 +26,36 @@ function toIsoDate(value: Date | null | undefined): string | null {
   return value.toISOString();
 }
 
-export function serializeDeal(deal: Deal): DealListItem {
+function sumLineMetric(
+  lineItems: Pick<DealLineItem, "qty" | "amount" | "totalAmount">[],
+  field: "qty" | "amount" | "totalAmount",
+) {
+  return lineItems.reduce((sum, item) => sum + Number(item[field]), 0);
+}
+
+function resolvePoNumber(
+  deal: Pick<Deal, "poNumber">,
+  supplierItems: Pick<SupplierPipelineItem, "poNumber">[],
+) {
+  if (deal.poNumber?.trim()) return deal.poNumber.trim();
+  const supplierPo = supplierItems.find((item) => item.poNumber?.trim());
+  return supplierPo?.poNumber?.trim() ?? null;
+}
+
+export function serializeDeal(
+  deal: Deal,
+  extras?: {
+    lineItems?: Pick<DealLineItem, "qty" | "amount" | "totalAmount">[];
+    supplierItems?: Pick<SupplierPipelineItem, "poNumber">[];
+  },
+): DealListItem {
+  const lineItems = extras?.lineItems ?? [];
+  const supplierItems = extras?.supplierItems ?? [];
+  const qty = sumLineMetric(lineItems, "qty");
+  const amount = sumLineMetric(lineItems, "amount");
+  const totalAmount =
+    lineItems.length > 0 ? sumLineMetric(lineItems, "totalAmount") : Number(deal.dealTotal);
+
   return {
     id: deal.id,
     companyName: deal.companyName,
@@ -43,6 +73,15 @@ export function serializeDeal(deal: Deal): DealListItem {
     deliveryEnd: toIsoDate(deal.deliveryEnd),
     deliveryNotes: deal.deliveryNotes,
     dealTotal: Number(deal.dealTotal),
+    poNumber: resolvePoNumber(deal, supplierItems),
+    qty,
+    amount,
+    totalAmount,
+    deliveryStatus: getDeliveryStatusLabel({
+      progress: deal.progress,
+      status: deal.status,
+      deliveryEnd: deal.deliveryEnd,
+    }),
     currency: deal.currency,
     nextActionDate: toIsoDate(deal.nextActionDate),
     nextActionNote: deal.nextActionNote,

@@ -1,8 +1,7 @@
 import { getDashboardData } from "@/lib/dashboard/service";
-import { listCustomerRecords } from "@/lib/customers/service";
+import { listCustomerMasterData } from "@/lib/customers/service";
 import { listSupplierMasters } from "@/lib/supplier-masters/service";
 import {
-  DEAL_PROGRESS_LABELS,
   EXCEL_DEAL_COLUMN_LABELS,
   SUPPLIER_STATUS_LABELS,
 } from "@/lib/deals/constants";
@@ -13,15 +12,17 @@ export type ReportData = Awaited<ReturnType<typeof gatherReportData>>;
 export async function gatherReportData() {
   const [dashboard, customers, suppliers] = await Promise.all([
     getDashboardData(),
-    listCustomerRecords(),
+    listCustomerMasterData(),
     listSupplierMasters(),
   ]);
 
   return {
     generatedAt: new Date().toISOString(),
     dashboard,
-    customers,
-    suppliers,
+    customers: customers.data,
+    customerSummary: customers.summary,
+    suppliers: suppliers.data,
+    supplierSummary: suppliers.summary,
   };
 }
 
@@ -35,7 +36,7 @@ function tableRow(cells: string[]) {
 
 export function renderReportEmail(data: ReportData, appUrl: string) {
   const dateLabel = formatDate(data.generatedAt);
-  const { dashboard, customers, suppliers } = data;
+  const { dashboard, customers, suppliers, customerSummary, supplierSummary } = data;
 
   const customerRows = customers
     .slice(0, 50)
@@ -46,9 +47,9 @@ export function renderReportEmail(data: ReportData, appUrl: string) {
         customer.contactTel ?? "—",
         customer.contactEmail ?? "—",
         customer.location ?? "—",
-        customer.inquiry ?? "—",
-        customer.brand ?? "—",
-        DEAL_PROGRESS_LABELS[customer.progress],
+        String(customer.ordersReceived),
+        formatCurrency(customer.ordersReceivedValue),
+        formatCurrency(customer.openPipelineValue),
       ]),
     )
     .join("");
@@ -60,10 +61,10 @@ export function renderReportEmail(data: ReportData, appUrl: string) {
         supplier.companyName,
         supplier.pic ?? "—",
         supplier.contactTel ?? "—",
-        supplier.contactEmail ?? "—",
         supplier.location ?? "—",
-        supplier.inquiry ?? "—",
-        supplier.brand ?? "—",
+        String(supplier.ordersGiven),
+        formatCurrency(supplier.ordersGivenValue),
+        String(supplier.activePos),
         SUPPLIER_STATUS_LABELS[supplier.progress],
       ]),
     )
@@ -88,6 +89,10 @@ export function renderReportEmail(data: ReportData, appUrl: string) {
           ${tableRow(["Backlog", String(dashboard.kpis.backlogCount)])}
           ${tableRow(["Needs attention", String(dashboard.kpis.needsAttention)])}
           ${tableRow(["Active suppliers", String(dashboard.kpis.activeSuppliers)])}
+          ${tableRow(["Orders received (customers)", String(customerSummary.totalOrdersReceived)])}
+          ${tableRow(["Received value", formatCurrency(customerSummary.totalOrdersReceivedValue)])}
+          ${tableRow(["Orders given (suppliers)", String(supplierSummary.totalOrdersGiven)])}
+          ${tableRow(["Given value", formatCurrency(supplierSummary.totalOrdersGivenValue)])}
         </table>
 
         <h2 style="margin:0 0 12px;font-size:16px;">Pipeline Funnel</h2>
@@ -108,9 +113,9 @@ export function renderReportEmail(data: ReportData, appUrl: string) {
             EXCEL_DEAL_COLUMN_LABELS.contactTel,
             EXCEL_DEAL_COLUMN_LABELS.contactEmail,
             EXCEL_DEAL_COLUMN_LABELS.location,
-            EXCEL_DEAL_COLUMN_LABELS.inquiry,
-            EXCEL_DEAL_COLUMN_LABELS.brand,
-            EXCEL_DEAL_COLUMN_LABELS.progress,
+            "Orders Received",
+            "Received Value",
+            "Open Pipeline",
           ])}
           ${customerRows || tableRow(["No customer records", "—", "—", "—", "—", "—", "—", "—"])}
         </table>
@@ -121,10 +126,10 @@ export function renderReportEmail(data: ReportData, appUrl: string) {
             "Company Name",
             "PIC",
             "Contact Tel",
-            "Contact Email",
             "Project Location",
-            "Inquiry",
-            "Brand",
+            "Orders Given",
+            "Given Value",
+            "Active POs",
             "Progress",
           ])}
           ${supplierRows || tableRow(["No supplier records", "—", "—", "—", "—", "—", "—", "—"])}

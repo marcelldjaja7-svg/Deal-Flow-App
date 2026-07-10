@@ -15,10 +15,11 @@ import { StatusPill } from "@/components/shared/status-pill";
 import {
   DEAL_PROGRESS_OPTIONS,
   DEAL_STATUS_OPTIONS,
+  EXCEL_DEAL_COLUMN_LABELS,
   SORTABLE_DEAL_FIELDS,
 } from "@/lib/deals/constants";
 import type { DealInput, DealListItem, DealListResponse } from "@/lib/deals/types";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 
 type DealsPageProps = {
   initialData: DealListResponse;
@@ -422,26 +423,35 @@ export function DealsPage({ initialData }: DealsPageProps) {
                   />
                 </th>
                 {[
-                  ["companyName", "Company"],
-                  ["pic", "PIC"],
-                  ["brand", "Brand"],
-                  ["progress", "Progress"],
-                  ["status", "Status"],
-                  ["dealTotal", "Deal Total"],
-                  ["deliveryEnd", "Delivery End"],
-                  ["nextActionDate", "Next Action"],
+                  ["companyName", EXCEL_DEAL_COLUMN_LABELS.companyName],
+                  ["pic", EXCEL_DEAL_COLUMN_LABELS.pic],
+                  ["contactTel", EXCEL_DEAL_COLUMN_LABELS.contactTel],
+                  ["contactEmail", EXCEL_DEAL_COLUMN_LABELS.contactEmail],
+                  ["location", EXCEL_DEAL_COLUMN_LABELS.location],
+                  ["inquiry", EXCEL_DEAL_COLUMN_LABELS.inquiry],
+                  ["brand", EXCEL_DEAL_COLUMN_LABELS.brand],
+                  ["qty", EXCEL_DEAL_COLUMN_LABELS.qty],
+                  ["amount", EXCEL_DEAL_COLUMN_LABELS.amount],
+                  ["totalAmount", EXCEL_DEAL_COLUMN_LABELS.totalAmount],
+                  ["status", EXCEL_DEAL_COLUMN_LABELS.status],
+                  ["poNumber", EXCEL_DEAL_COLUMN_LABELS.poNumber],
+                  ["deliveryStatus", EXCEL_DEAL_COLUMN_LABELS.deliveryStatus],
                 ].map(([field, label]) => (
-                  <th key={field} className="px-4 py-3">
-                    <button
-                      className="font-medium hover:text-[var(--color-text-primary)]"
-                      onClick={() =>
-                        toggleSort(field as (typeof SORTABLE_DEAL_FIELDS)[number])
-                      }
-                      type="button"
-                    >
-                      {label}
-                      {sortIndicator(field)}
-                    </button>
+                  <th key={field} className="px-4 py-3 whitespace-nowrap">
+                    {["qty", "amount", "totalAmount", "contactTel", "contactEmail", "location", "inquiry", "poNumber", "deliveryStatus"].includes(field) ? (
+                      <span className="font-medium">{label}</span>
+                    ) : (
+                      <button
+                        className="font-medium hover:text-[var(--color-text-primary)]"
+                        onClick={() =>
+                          toggleSort(field as (typeof SORTABLE_DEAL_FIELDS)[number])
+                        }
+                        type="button"
+                      >
+                        {label}
+                        {sortIndicator(field)}
+                      </button>
+                    )}
                   </th>
                 ))}
                 <th className="px-4 py-3">Actions</th>
@@ -452,14 +462,14 @@ export function DealsPage({ initialData }: DealsPageProps) {
                 <tr>
                   <td
                     className="px-4 py-8 text-center text-[var(--color-text-secondary)]"
-                    colSpan={10}
+                    colSpan={15}
                   >
                     Loading deals...
                   </td>
                 </tr>
               ) : data.data.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center" colSpan={10}>
+                  <td className="px-4 py-10 text-center" colSpan={15}>
                     <p className="text-base font-medium text-[var(--color-text-primary)]">
                       No deals found
                     </p>
@@ -498,41 +508,45 @@ export function DealsPage({ initialData }: DealsPageProps) {
                       {deal.pic}
                     </td>
                     <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                      {deal.contactTel ?? "—"}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                      {deal.contactEmail ?? "—"}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                      {deal.location ?? "—"}
+                    </td>
+                    <td className="max-w-xs truncate px-4 py-3 text-[var(--color-text-secondary)]">
+                      {deal.inquiry ?? "—"}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
                       {deal.brand || "—"}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <StatusPill kind="progress" value={deal.progress} />
-                        <select
-                          aria-label={`Update progress for ${deal.companyName}`}
-                          className="rounded border border-[var(--color-border)] bg-white px-2 py-1 text-xs"
-                          value={deal.progress}
-                          onChange={(event) =>
-                            handleInlineProgress(
-                              deal,
-                              event.target.value as DealProgress,
-                            )
-                          }
-                        >
-                          {DEAL_PROGRESS_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                    <td className="px-4 py-3 text-right">{deal.qty}</td>
+                    <td className="px-4 py-3 text-right">
+                      {formatCurrency(deal.amount, deal.currency)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium">
+                      {formatCurrency(deal.totalAmount, deal.currency)}
                     </td>
                     <td className="px-4 py-3">
                       <StatusPill kind="status" value={deal.status} />
                     </td>
-                    <td className="px-4 py-3 text-right font-medium">
-                      {formatCurrency(deal.dealTotal, deal.currency)}
-                    </td>
                     <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {formatDate(deal.deliveryEnd)}
+                      {deal.poNumber ?? "—"}
                     </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {formatDate(deal.nextActionDate)}
+                    <td className="px-4 py-3">
+                      <span
+                        className={
+                          deal.deliveryStatus === "Overdue"
+                            ? "text-[var(--color-danger)]"
+                            : deal.deliveryStatus === "In Delivery"
+                              ? "text-[var(--color-warning)]"
+                              : "text-[var(--color-text-secondary)]"
+                        }
+                      >
+                        {deal.deliveryStatus}
+                      </span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">

@@ -10,6 +10,7 @@ import type {
 } from "@prisma/client";
 
 import type { SortableDealField } from "./constants";
+import { getDeliveryStatusLabel } from "./delivery-status";
 
 export type DealListItem = {
   id: string;
@@ -28,6 +29,11 @@ export type DealListItem = {
   deliveryEnd: string | null;
   deliveryNotes: string | null;
   dealTotal: number;
+  poNumber: string | null;
+  qty: number;
+  amount: number;
+  totalAmount: number;
+  deliveryStatus: string;
   currency: string;
   nextActionDate: string | null;
   nextActionNote: string | null;
@@ -74,6 +80,7 @@ export type DealInput = {
   deliveryStart?: string | null;
   deliveryEnd?: string | null;
   deliveryNotes?: string | null;
+  poNumber?: string | null;
   currency?: string;
   nextActionDate?: string | null;
   nextActionNote?: string | null;

@@ -91,6 +91,7 @@ function buildDealData(input: DealInput): Prisma.DealUncheckedCreateInput {
     deliveryStart: toDate(input.deliveryStart),
     deliveryEnd: toDate(input.deliveryEnd),
     deliveryNotes: input.deliveryNotes,
+    poNumber: input.poNumber?.trim() || null,
     currency: input.currency ?? "USD",
     nextActionDate: toDate(input.nextActionDate),
     nextActionNote: input.nextActionNote,
@@ -135,11 +136,24 @@ export async function listDeals(query: DealListQuery): Promise<DealListResponse>
       orderBy: { [sortField]: order },
       skip: (page - 1) * pageSize,
       take: pageSize,
+      include: {
+        lineItems: {
+          select: { qty: true, amount: true, totalAmount: true },
+        },
+        supplierItems: {
+          select: { poNumber: true },
+        },
+      },
     }),
   ]);
 
   return {
-    data: deals.map(serializeDeal),
+    data: deals.map((deal) =>
+      serializeDeal(deal, {
+        lineItems: deal.lineItems,
+        supplierItems: deal.supplierItems,
+      }),
+    ),
     pagination: {
       page,
       pageSize,
@@ -219,6 +233,8 @@ export async function updateDeal(id: string, input: Partial<DealInput>) {
         : existing.deliveryEnd?.toISOString() ?? null,
     deliveryNotes:
       input.deliveryNotes !== undefined ? input.deliveryNotes : existing.deliveryNotes,
+    poNumber:
+      input.poNumber !== undefined ? input.poNumber : existing.poNumber,
     currency: input.currency ?? existing.currency,
     nextActionDate:
       input.nextActionDate !== undefined
@@ -344,7 +360,7 @@ export async function bulkUpdateDeals(input: BulkUpdateDealsInput) {
 
   return {
     success: true as const,
-    data: updatedDeals.map(serializeDeal),
+    data: updatedDeals.map((deal) => serializeDeal(deal)),
   };
 }
 

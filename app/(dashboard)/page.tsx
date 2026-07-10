@@ -303,6 +303,42 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <DashboardPanel title="Upcoming Follow-ups" href="/deals">
+          <ul className="space-y-3">
+            {data.upcomingFollowUps.length === 0 ? (
+              <li className="text-sm text-[var(--color-text-secondary)]">
+                No follow-ups scheduled in the next 14 days.
+              </li>
+            ) : (
+              data.upcomingFollowUps.map((deal) => (
+                <li
+                  key={deal.id}
+                  className="flex items-start justify-between gap-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <Link
+                      href={`/deals?deal=${deal.id}`}
+                      className="font-medium text-[var(--color-text-primary)] hover:text-[var(--color-accent)]"
+                    >
+                      {deal.companyName}
+                    </Link>
+                    <p className="text-[var(--color-text-secondary)]">
+                      {deal.nextActionNote ?? deal.brand ?? "—"}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs text-[var(--color-text-tertiary)]">
+                    {deal.daysUntil === 0
+                      ? "Today"
+                      : deal.daysUntil === 1
+                        ? "Tomorrow"
+                        : `${deal.daysUntil}d`}
+                  </span>
+                </li>
+              ))
+            )}
+          </ul>
+        </DashboardPanel>
+
         <DashboardPanel title="Upcoming Deliveries" href="/deliveries">
           <ul className="space-y-3">
             {data.upcomingDeliveries.length === 0 ? (

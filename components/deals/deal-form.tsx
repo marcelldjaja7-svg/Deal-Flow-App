@@ -1,7 +1,8 @@
 "use client";
 
 import type { DealProgress, DealStatus, LostReason } from "@prisma/client";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
@@ -12,6 +13,15 @@ import {
   LOST_REASON_OPTIONS,
 } from "@/lib/deals/constants";
 import type { DealInput, DealListItem } from "@/lib/deals/types";
+
+type SimilarDeal = {
+  id: string;
+  companyName: string;
+  inquiry: string | null;
+  progress: string;
+  status: string;
+  similarity: "exact" | "company" | "fuzzy";
+};
 
 type DealFormProps = {
   initial?: DealListItem | null;
@@ -69,6 +79,42 @@ export function DealForm({
         }
       : emptyForm,
   );
+  const [similarDeals, setSimilarDeals] = useState<SimilarDeal[]>([]);
+  const [duplicateDismissed, setDuplicateDismissed] = useState(false);
+  const duplicateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isCreate = !initial;
+
+  useEffect(() => {
+    if (!isCreate) {
+      setSimilarDeals([]);
+      return;
+    }
+
+    if (duplicateTimer.current) clearTimeout(duplicateTimer.current);
+
+    if (!form.companyName.trim()) {
+      setSimilarDeals([]);
+      setDuplicateDismissed(false);
+      return;
+    }
+
+    duplicateTimer.current = setTimeout(async () => {
+      const params = new URLSearchParams({
+        companyName: form.companyName.trim(),
+      });
+      if (form.inquiry?.trim()) params.set("inquiry", form.inquiry.trim());
+
+      const response = await fetch(`/api/deals/check-duplicate?${params}`);
+      if (!response.ok) return;
+      const json = await response.json();
+      setSimilarDeals(json.data ?? []);
+      setDuplicateDismissed(false);
+    }, 400);
+
+    return () => {
+      if (duplicateTimer.current) clearTimeout(duplicateTimer.current);
+    };
+  }, [form.companyName, form.inquiry, isCreate]);
 
   const update = <K extends keyof DealInput>(key: K, value: DealInput[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -76,6 +122,9 @@ export function DealForm({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isCreate && similarDeals.length > 0 && !duplicateDismissed) {
+      return;
+    }
     await onSubmit(form);
   };
 
@@ -87,6 +136,40 @@ export function DealForm({
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
+      {isCreate && similarDeals.length > 0 && !duplicateDismissed ? (
+        <div className="rounded-lg border border-[var(--color-warning)] bg-[rgba(255,149,0,0.08)] px-4 py-3 text-sm">
+          <p className="font-medium text-[var(--color-text-primary)]">
+            Similar deal{similarDeals.length > 1 ? "s" : ""} found
+          </p>
+          <ul className="mt-2 space-y-1 text-[var(--color-text-secondary)]">
+            {similarDeals.slice(0, 3).map((deal) => (
+              <li key={deal.id}>
+                <Link
+                  className="text-[var(--color-accent)] hover:underline"
+                  href={`/deals?deal=${deal.id}`}
+                  target="_blank"
+                >
+                  {deal.companyName}
+                </Link>
+                {deal.inquiry ? ` — ${deal.inquiry.slice(0, 60)}` : null}
+                <span className="ml-1 text-xs text-[var(--color-text-tertiary)]">
+                  ({deal.similarity})
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Button
+            className="mt-3"
+            size="sm"
+            type="button"
+            variant="secondary"
+            onClick={() => setDuplicateDismissed(true)}
+          >
+            Create anyway
+          </Button>
+        </div>
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           label="Company Name *"
@@ -278,7 +361,7 @@ export function DealForm({
         <Button variant="secondary" type="button" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" disabled={isSubmitting || (isCreate && similarDeals.length > 0 && !duplicateDismissed)}>
           {isSubmitting ? "Saving..." : initial ? "Update Deal" : "Create Deal"}
         </Button>
       </div>

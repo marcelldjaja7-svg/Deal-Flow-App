@@ -17,8 +17,11 @@ const DEFAULT_COLUMN_MAP: Record<string, string> = {
   Progress: "progress",
 };
 
-export async function importDealsFromBuffer(buffer: Buffer) {
-  return importWorkbookFromBuffer(buffer);
+export async function importDealsFromBuffer(
+  buffer: Buffer,
+  options?: { dealsMapping?: Record<string, string> },
+) {
+  return importWorkbookFromBuffer(buffer, options);
 }
 
 export async function exportDealsToBuffer() {

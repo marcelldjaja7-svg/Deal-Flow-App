@@ -53,6 +53,7 @@ export async function getDashboardData() {
     inDeliveryCount,
     lostReasonGroups,
     overdueNextActionCount,
+    upcomingFollowUps,
   ] = await Promise.all([
     prisma.deal.count({ where: { status: "open", isBacklogged: false } }),
     prisma.deal.aggregate({
@@ -210,6 +211,25 @@ export async function getDashboardData() {
         status: "open",
         isBacklogged: false,
         nextActionDate: { lt: now },
+      },
+    }),
+    prisma.deal.findMany({
+      where: {
+        status: "open",
+        isBacklogged: false,
+        nextActionDate: { gte: now, lte: fourteenDaysFromNow },
+      },
+      orderBy: { nextActionDate: "asc" },
+      take: 8,
+      select: {
+        id: true,
+        companyName: true,
+        brand: true,
+        progress: true,
+        nextActionDate: true,
+        nextActionNote: true,
+        dealTotal: true,
+        currency: true,
       },
     }),
   ]);
@@ -372,6 +392,22 @@ export async function getDashboardData() {
       reason: deal.nextActionDate
         ? "Overdue follow-up"
         : "No recent activity",
+    })),
+    upcomingFollowUps: upcomingFollowUps.map((deal) => ({
+      id: deal.id,
+      companyName: deal.companyName,
+      brand: deal.brand,
+      progress: deal.progress,
+      nextActionDate: deal.nextActionDate?.toISOString() ?? null,
+      nextActionNote: deal.nextActionNote,
+      dealTotal: Number(deal.dealTotal),
+      currency: deal.currency,
+      daysUntil: deal.nextActionDate
+        ? Math.ceil(
+            (deal.nextActionDate.getTime() - now.getTime()) /
+              (24 * 60 * 60 * 1000),
+          )
+        : null,
     })),
     upcomingDeliveries: upcomingDeliveries.map((d) => ({
       id: d.id,

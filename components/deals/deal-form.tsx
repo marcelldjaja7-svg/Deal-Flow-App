@@ -1,26 +1,27 @@
 "use client";
 
-import type { DealProgress, DealStatus, LostReason } from "@prisma/client";
+import type { DealProgress, LostReason } from "@prisma/client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/shared/button";
+import { CustomerPicker } from "@/components/deals/customer-picker";
 import { Input } from "@/components/shared/input";
 import { LineItemsEditor } from "@/components/deals/line-items-editor";
+import { SuppliersEditor } from "@/components/deals/suppliers-editor";
 import { Select } from "@/components/shared/select";
 import {
   DEAL_PROGRESS_OPTIONS,
-  DEAL_STATUS_OPTIONS,
+  DELIVERY_REQUIRED_PROGRESS,
   LOST_REASON_OPTIONS,
 } from "@/lib/deals/constants";
-import type { DealInput, DealListItem } from "@/lib/deals/types";
+import type { DealInput, DealListItem, LineItemDto } from "@/lib/deals/types";
 
 type SimilarDeal = {
   id: string;
   companyName: string;
   inquiry: string | null;
   progress: string;
-  status: string;
   similarity: "exact" | "company" | "fuzzy";
 };
 
@@ -42,7 +43,6 @@ const emptyForm: DealInput = {
   inquiry: "",
   brand: "",
   progress: "inquiry",
-  status: "open",
   currency: "USD",
   tags: [],
   notes: "",
@@ -67,7 +67,6 @@ export function DealForm({
           inquiry: initial.inquiry ?? "",
           brand: initial.brand ?? "",
           progress: initial.progress,
-          status: initial.status,
           wonDate: initial.wonDate,
           lostReason: initial.lostReason,
           deliveryStart: initial.deliveryStart,
@@ -83,6 +82,7 @@ export function DealForm({
       : emptyForm,
   );
   const [similarDeals, setSimilarDeals] = useState<SimilarDeal[]>([]);
+  const [lineItems, setLineItems] = useState<LineItemDto[]>([]);
   const [duplicateDismissed, setDuplicateDismissed] = useState(false);
   const duplicateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isCreate = !initial;
@@ -119,6 +119,13 @@ export function DealForm({
     };
   }, [form.companyName, form.inquiry, isCreate]);
 
+  useEffect(() => {
+    if (!initial?.id) return;
+    void fetch(`/api/deals/${initial.id}`)
+      .then((r) => r.json())
+      .then((json) => setLineItems((json.data?.lineItems as LineItemDto[]) ?? []));
+  }, [initial?.id]);
+
   const update = <K extends keyof DealInput>(key: K, value: DealInput[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
@@ -131,11 +138,9 @@ export function DealForm({
     await onSubmit(form);
   };
 
-  const showDeliveryFields =
-    form.progress === "order_received" ||
-    form.progress === "won" ||
-    form.progress === "in_delivery" ||
-    form.progress === "completed";
+  const showDeliveryFields = DELIVERY_REQUIRED_PROGRESS.includes(
+    form.progress ?? "inquiry",
+  );
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
@@ -172,6 +177,17 @@ export function DealForm({
           </Button>
         </div>
       ) : null}
+
+      <CustomerPicker
+        onSelect={(customer) => {
+          update("companyName", customer.companyName);
+          update("pic", customer.pic);
+          update("contactTel", customer.contactTel ?? "");
+          update("contactEmail", customer.contactEmail ?? "");
+          update("location", customer.location ?? "");
+          update("brand", customer.brand ?? "");
+        }}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
@@ -235,34 +251,21 @@ export function DealForm({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Select
-          label="Progress"
-          name="progress"
-          value={form.progress}
-          onChange={(event) =>
-            update("progress", event.target.value as DealProgress)
-          }
-          options={DEAL_PROGRESS_OPTIONS.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-          error={errors.progress}
-        />
-        <Select
-          label="Status"
-          name="status"
-          value={form.status}
-          onChange={(event) => update("status", event.target.value as DealStatus)}
-          options={DEAL_STATUS_OPTIONS.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-          error={errors.status}
-        />
-      </div>
+      <Select
+        label="Progress"
+        name="progress"
+        value={form.progress}
+        onChange={(event) =>
+          update("progress", event.target.value as DealProgress)
+        }
+        options={DEAL_PROGRESS_OPTIONS.map((option) => ({
+          value: option.value,
+          label: option.label,
+        }))}
+        error={errors.progress}
+      />
 
-      {form.status === "lost" ? (
+      {form.progress === "lost" ? (
         <Select
           label="Lost Reason *"
           name="lostReason"
@@ -331,7 +334,14 @@ export function DealForm({
           <LineItemsEditor
             dealId={initial.id}
             currency={form.currency ?? "USD"}
-            onChanged={onPricingChanged}
+            onChanged={() => {
+              onPricingChanged?.();
+              void fetch(`/api/deals/${initial.id}`)
+                .then((r) => r.json())
+                .then((json) =>
+                  setLineItems((json.data?.lineItems as LineItemDto[]) ?? []),
+                );
+            }}
           />
         ) : (
           <Input
@@ -357,6 +367,16 @@ export function DealForm({
           </p>
         ) : null}
       </div>
+
+      {initial?.id ? (
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-muted)] p-4">
+          <SuppliersEditor
+            dealId={initial.id}
+            lineItems={lineItems}
+            currency={form.currency ?? "USD"}
+          />
+        </div>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Input

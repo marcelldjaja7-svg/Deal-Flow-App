@@ -48,10 +48,9 @@ The primary record representing a sales opportunity or active order.
 | `location` | string | no | Geographic location or site |
 | `inquiry` | text | no | Inquiry description or RFQ summary |
 | `brand` | string | no | Primary brand associated with deal |
-| `progress` | enum | yes | Current pipeline stage (see §2.1.1) |
-| `status` | enum | yes | `open`, `won`, `lost` |
-| `won_date` | date | conditional | Required when status = `won` |
-| `lost_reason` | enum | conditional | Required when status = `lost` (see §7.5) |
+| `progress` | enum | yes | Current pipeline stage (see §2.1.1) — sole workflow field |
+| `won_date` | date | conditional | Set when progress reaches `order_received` or later |
+| `lost_reason` | enum | conditional | Required when progress = `lost` (see §7.5) |
 | `delivery_start` | date | conditional | Required when progress ≥ `order_received` |
 | `delivery_end` | date | conditional | Required when progress ≥ `order_received` |
 | `delivery_notes` | text | no | SLA notes, special delivery instructions |
@@ -72,26 +71,32 @@ Default pipeline stages (configurable in Settings):
 | Stage | Label | Description |
 |-------|-------|-------------|
 | `inquiry` | Inquiry | Initial customer inquiry received |
-| `quoting` | Quoting | Preparing or sent quotation |
-| `negotiation` | Negotiation | Price/terms discussion |
+| `quote` | Quote | Quotation prepared or sent |
 | `order_received` | Order Received | Customer PO or order confirmed |
-| `won` | Won | Deal officially won |
-| `in_delivery` | In Delivery | Fulfilling order to customer |
-| `completed` | Completed | Delivered and closed |
-| `lost` | Lost | Deal lost or cancelled |
+| `on_delivery` | On Delivery | Fulfilling order to customer |
+| `delivered` | Delivered | Delivered and closed |
+| `lost` | Lost | Deal lost / closed unfavorably |
 
-**Stage flow:**
+Default flow:
 
 ```
-inquiry → quoting → negotiation → order_received → won → in_delivery → completed
-                                                                    ↘ lost (from any open stage)
+inquiry → quote → order_received → on_delivery → delivered
+                                    ↘ lost (from any active stage)
 ```
 
-#### 2.1.2 Won Deal Flow
+When a deal reaches `order_received`:
 
-When a deal transitions to `order_received` or `won`:
+1. Prompt for delivery period (`delivery_start`, `delivery_end`)
+2. Record `won_date` (default: today)
+3. Deal remains in active pipeline until `delivered` or `lost`
 
-1. Prompt user to confirm deal is won (`status` → `won`)
+**Removed:** separate `status` field (`open`/`won`/`lost`) — use progress only.
+
+#### 2.1.2 Order Received Flow
+
+When a deal transitions to `order_received`:
+
+1. Prompt user for delivery period (`delivery_start`, `delivery_end`)
 2. Require `delivery_start` and `delivery_end` dates
 3. Optionally capture `delivery_notes`
 4. Record `won_date` (default: today)
@@ -105,6 +110,7 @@ Individual products or services within a deal.
 |-------|------|----------|-------------|
 | `id` | UUID | auto | Unique identifier |
 | `deal_id` | UUID | yes | Parent deal reference |
+| `product_id` | UUID | no | FK to ProductMaster — auto-linked on save |
 | `brand` | string | yes | Brand name |
 | `item_name` | string | yes | Product or service name |
 | `qty` | decimal | yes | Quantity (≥ 0) |
@@ -129,7 +135,9 @@ Tracks procurement status for items sourced from suppliers, linked to a deal or 
 |-------|------|----------|-------------|
 | `id` | UUID | auto | Unique identifier |
 | `deal_id` | UUID | no | Optional parent deal |
-| `supplier_name` | string | yes | Supplier company name |
+| `supplier_master_id` | UUID | no | FK to SupplierMaster — auto-linked on save |
+| `line_item_id` | UUID | no | Optional link to a deal line item |
+| `supplier_name` | string | yes | Supplier company name (denormalized) |
 | `item_description` | string | yes | Item being procured |
 | `status` | enum | yes | Pipeline status (see §2.3.1) |
 | `po_number` | string | no | Purchase order reference |
@@ -707,6 +715,18 @@ flowchart TB
 
 ---
 
+## 7.6 Cross-Page Data Integration
+
+| Flow | Behavior |
+|------|----------|
+| **Deals → Products** | Line items auto-create/link `ProductMaster` via `product_id`. Catalog fields (SKU, name, brand, category, currency) sync bidirectionally; qty/unit price stay deal-specific. |
+| **Deals → Suppliers** | Supplier pipeline items auto-create/link `SupplierMaster`. Deal form includes supplier allocation with optional line-item association. |
+| **Deals → Customers** | Customer fields on deals aggregate to Customers page (grouped by company name). Deal form includes customer search/picker. |
+| **Deals ↔ Backlog** | Moving to backlog sets `is_backlogged` + creates `BacklogItem`. Promote/remove clears flag and logs activity. |
+| **Progress** | Single 6-stage `progress` field replaces redundant `status`. |
+
+---
+
 ## 8. Glossary
 
 | Term | Definition |
@@ -715,7 +735,7 @@ flowchart TB
 | PO | Purchase Order |
 | Pipeline | Collection of deals at various progress stages |
 | Backlog | Deals temporarily removed from active pipeline |
-| Progress | Stage within the sales pipeline |
-| Status | Outcome state: open, won, or lost |
+| Progress | Stage within the sales pipeline (Inquiry → Delivered/Lost) |
 | Line item | Individual product/service row within a deal |
 | Supplier pipeline | Procurement tracking for items sourced from suppliers |
+| Product catalog | `ProductMaster` records linked from deal line items |

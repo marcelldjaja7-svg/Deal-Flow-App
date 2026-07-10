@@ -16,6 +16,7 @@ import {
   DELIVERY_REQUIRED_PROGRESS,
   LOST_REASON_LABELS,
   SUPPLIER_STATUS_OPTIONS,
+  WON_DEAL_PROGRESS,
 } from "@/lib/deals/constants";
 import type {
   DealDetail,
@@ -285,7 +286,11 @@ export function DealDetailPanel({
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill kind="progress" value={deal.progress} />
-            <StatusPill kind="status" value={deal.status} />
+            {deal.isBacklogged ? (
+              <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-[#f0d78c] bg-[#fff8e6] px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#9a6700]">
+                Backlog
+              </span>
+            ) : null}
             <span className="ml-auto text-base font-semibold text-[var(--color-text-primary)]">
               {formatCurrency(deal.dealTotal, deal.currency)}
             </span>
@@ -573,21 +578,25 @@ export function DealDetailPanel({
             </Section>
           ) : null}
 
-          {deal.status === "won" || deal.status === "lost" ? (
-            <Section title={deal.status === "won" ? "Won" : "Lost"}>
+          {WON_DEAL_PROGRESS.includes(deal.progress) ? (
+            <Section title="Won">
               <div className="space-y-2">
-                {deal.status === "won" ? (
-                  <DetailRow label="Won Date" value={formatDate(deal.wonDate)} />
-                ) : (
-                  <DetailRow
-                    label="Reason"
-                    value={
-                      deal.lostReason
-                        ? LOST_REASON_LABELS[deal.lostReason]
-                        : "—"
-                    }
-                  />
-                )}
+                <DetailRow label="Won Date" value={formatDate(deal.wonDate)} />
+              </div>
+            </Section>
+          ) : null}
+
+          {deal.progress === "lost" ? (
+            <Section title="Lost">
+              <div className="space-y-2">
+                <DetailRow
+                  label="Reason"
+                  value={
+                    deal.lostReason
+                      ? LOST_REASON_LABELS[deal.lostReason]
+                      : "—"
+                  }
+                />
               </div>
             </Section>
           ) : null}

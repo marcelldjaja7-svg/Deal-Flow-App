@@ -16,7 +16,6 @@ import { Select } from "@/components/shared/select";
 import { ShortcutHelpModal } from "@/components/shared/shortcut-help-modal";
 import {
   DEAL_PROGRESS_OPTIONS,
-  DEAL_STATUS_OPTIONS,
   SORTABLE_DEAL_FIELDS,
 } from "@/lib/deals/constants";
 import type { DealInput, DealListItem, DealListResponse } from "@/lib/deals/types";
@@ -55,7 +54,6 @@ export function DealsPage({ initialData }: DealsPageProps) {
     () => ({
       search: searchParams.get("search") ?? "",
       progress: searchParams.get("progress") ?? "",
-      status: searchParams.get("status") ?? "",
       sort: searchParams.get("sort") ?? "updatedAt",
       order: searchParams.get("order") ?? "desc",
       page: searchParams.get("page") ?? "1",
@@ -159,7 +157,6 @@ export function DealsPage({ initialData }: DealsPageProps) {
       page: "1",
       search: view.filters.search ?? null,
       progress: view.filters.progress ?? null,
-      status: view.filters.status ?? null,
       sort: view.sort.field,
       order: view.sort.order,
     });
@@ -177,7 +174,6 @@ export function DealsPage({ initialData }: DealsPageProps) {
         filters: {
           search: filters.search,
           progress: filters.progress,
-          status: filters.status,
         },
         sort: { field: filters.sort, order: filters.order },
       }),
@@ -423,7 +419,7 @@ export function DealsPage({ initialData }: DealsPageProps) {
             </Button>
           </div>
         )}
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-3">
           <Input
             label="Search"
             placeholder="Company, PIC, brand..."
@@ -441,20 +437,6 @@ export function DealsPage({ initialData }: DealsPageProps) {
             options={[
               { value: "", label: "All progress" },
               ...DEAL_PROGRESS_OPTIONS.map((option) => ({
-                value: option.value,
-                label: option.label,
-              })),
-            ]}
-          />
-          <Select
-            label="Status"
-            value={filters.status}
-            onChange={(event) =>
-              updateParams({ status: event.target.value, page: "1" })
-            }
-            options={[
-              { value: "", label: "All statuses" },
-              ...DEAL_STATUS_OPTIONS.map((option) => ({
                 value: option.value,
                 label: option.label,
               })),

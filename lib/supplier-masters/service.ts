@@ -55,6 +55,11 @@ function aggregatePipelineItems(
     deliveredCount: items.filter((item) => item.status === "delivered").length,
     waitingQuotes: items.filter((item) => item.status === "waiting_quote").length,
     linkedDeals: new Set(items.map((item) => item.dealId).filter(Boolean)).size,
+    linkedDealIds: [
+      ...new Set(
+        items.map((item) => item.dealId).filter((id): id is string => !!id),
+      ),
+    ],
     poNumbers: [
       ...new Set(
         items.map((item) => item.poNumber?.trim()).filter((value): value is string => !!value),

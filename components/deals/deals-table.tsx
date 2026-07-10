@@ -145,7 +145,7 @@ export function DealsTable({
     { field: "qty", label: EXCEL_DEAL_COLUMN_LABELS.qty, align: "right" },
     { field: "amount", label: EXCEL_DEAL_COLUMN_LABELS.amount, align: "right" },
     { field: "totalAmount", label: EXCEL_DEAL_COLUMN_LABELS.totalAmount, align: "right" },
-    { field: "status", label: EXCEL_DEAL_COLUMN_LABELS.status, sortable: true },
+    { field: "progress", label: EXCEL_DEAL_COLUMN_LABELS.progress, sortable: true },
     { field: "poNumber", label: EXCEL_DEAL_COLUMN_LABELS.poNumber },
     { field: "deliveryStatus", label: EXCEL_DEAL_COLUMN_LABELS.deliveryStatus },
   ];
@@ -254,7 +254,14 @@ export function DealsTable({
                   {formatCurrency(deal.totalAmount, deal.currency)}
                 </td>
                 <td>
-                  <StatusPill kind="status" value={deal.status} />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusPill kind="progress" value={deal.progress} />
+                    {deal.isBacklogged ? (
+                      <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-[#f0d78c] bg-[#fff8e6] px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#9a6700]">
+                        Backlog
+                      </span>
+                    ) : null}
+                  </div>
                 </td>
                 <td className="text-[var(--color-text-secondary)]">
                   {deal.poNumber ?? "—"}

@@ -1,5 +1,5 @@
 import { calculateDealTotal, calculateLineItemTotals } from "@/lib/deal-calculations";
-import { findOrCreateProduct } from "@/lib/products/service";
+import { linkLineItemToProduct, syncLineItemToProduct } from "@/lib/products/sync";
 import prisma from "@/lib/prisma";
 import { findOrCreateSupplier } from "@/lib/supplier-masters/service";
 
@@ -28,7 +28,10 @@ export async function getDealDetail(id: string): Promise<DealDetail | null> {
   const deal = await prisma.deal.findUnique({
     where: { id },
     include: {
-      lineItems: { orderBy: { sortOrder: "asc" } },
+      lineItems: {
+        orderBy: { sortOrder: "asc" },
+        include: { product: true },
+      },
       supplierItems: { orderBy: { createdAt: "asc" } },
       activities: { orderBy: { createdAt: "desc" }, take: 20 },
     },
@@ -77,12 +80,17 @@ export async function createLineItem(dealId: string, input: LineItemInput) {
     input.taxPercent ?? 0,
   );
 
-  const productId = await findOrCreateProduct({
-    name: input.itemName,
-    brand: input.brand,
-    unitPrice: input.unitPrice,
-    currency: input.currency ?? deal.currency,
-  });
+  let productId = input.productId ?? null;
+  if (!productId) {
+    productId = await linkLineItemToProduct({
+      name: input.itemName,
+      brand: input.brand,
+      sku: input.sku,
+      category: input.category,
+      unitPrice: input.unitPrice,
+      currency: input.currency ?? deal.currency,
+    });
+  }
 
   const count = await prisma.dealLineItem.count({ where: { dealId } });
 
@@ -102,6 +110,7 @@ export async function createLineItem(dealId: string, input: LineItemInput) {
         sortOrder: count,
         notes: input.notes?.trim() || null,
       },
+      include: { product: true },
     });
 
     await tx.dealActivity.create({
@@ -117,6 +126,7 @@ export async function createLineItem(dealId: string, input: LineItemInput) {
     return created;
   });
 
+  await syncLineItemToProduct(item.id);
   await recalculateDealTotal(dealId);
   const detail = await getDealDetail(dealId);
 
@@ -134,6 +144,7 @@ export async function updateLineItem(
 ) {
   const existing = await prisma.dealLineItem.findFirst({
     where: { id: lineItemId, dealId },
+    include: { product: true },
   });
 
   if (!existing) {
@@ -141,6 +152,10 @@ export async function updateLineItem(
   }
 
   const merged: LineItemInput = {
+    productId: input.productId !== undefined ? input.productId : existing.productId,
+    sku: input.sku !== undefined ? input.sku : existing.product?.sku ?? null,
+    category:
+      input.category !== undefined ? input.category : existing.product?.category ?? null,
     brand: input.brand ?? existing.brand,
     itemName: input.itemName ?? existing.itemName,
     qty: input.qty ?? Number(existing.qty),
@@ -161,14 +176,19 @@ export async function updateLineItem(
     merged.taxPercent ?? 0,
   );
 
-  const brandChanged = merged.brand.trim() !== existing.brand.trim();
-  const itemNameChanged = merged.itemName.trim() !== existing.itemName.trim();
-  let productId = existing.productId;
+  const catalogChanged =
+    merged.brand.trim() !== existing.brand.trim() ||
+    merged.itemName.trim() !== existing.itemName.trim() ||
+    (merged.sku ?? "") !== (existing.product?.sku ?? "") ||
+    (merged.category ?? "") !== (existing.product?.category ?? "");
 
-  if (!productId || brandChanged || itemNameChanged) {
-    productId = await findOrCreateProduct({
+  let productId = merged.productId ?? existing.productId;
+  if (!productId || catalogChanged) {
+    productId = await linkLineItemToProduct({
       name: merged.itemName,
       brand: merged.brand,
+      sku: merged.sku,
+      category: merged.category,
       unitPrice: merged.unitPrice,
       currency: merged.currency ?? undefined,
     });
@@ -189,6 +209,7 @@ export async function updateLineItem(
         currency: merged.currency,
         notes: merged.notes?.trim() || null,
       },
+      include: { product: true },
     });
 
     await tx.dealActivity.create({
@@ -204,6 +225,7 @@ export async function updateLineItem(
     return updated;
   });
 
+  await syncLineItemToProduct(item.id);
   await recalculateDealTotal(dealId);
   const detail = await getDealDetail(dealId);
 
@@ -270,12 +292,16 @@ export async function createSupplierItem(dealId: string, input: SupplierItemInpu
     return { success: false as const, errors };
   }
 
-  await findOrCreateSupplier({ companyName: input.supplierName });
+  const supplierMasterId =
+    input.supplierMasterId ??
+    (await findOrCreateSupplier({ companyName: input.supplierName }));
 
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.supplierPipelineItem.create({
       data: {
         dealId,
+        supplierMasterId,
+        lineItemId: input.lineItemId ?? null,
         supplierName: input.supplierName.trim(),
         itemDescription: input.itemDescription.trim(),
         status: input.status ?? "waiting_quote",
@@ -327,8 +353,13 @@ export async function updateSupplierItem(
   }
 
   const merged: SupplierItemInput = {
+    supplierMasterId:
+      input.supplierMasterId !== undefined
+        ? input.supplierMasterId
+        : existing.supplierMasterId,
     supplierName: input.supplierName ?? existing.supplierName,
     itemDescription: input.itemDescription ?? existing.itemDescription,
+    lineItemId: input.lineItemId !== undefined ? input.lineItemId : existing.lineItemId,
     status: input.status ?? existing.status,
     poNumber: input.poNumber !== undefined ? input.poNumber : existing.poNumber,
     quoteReceivedDate:
@@ -363,10 +394,16 @@ export async function updateSupplierItem(
     return { success: false as const, errors };
   }
 
+  const supplierMasterId =
+    merged.supplierMasterId ??
+    (await findOrCreateSupplier({ companyName: merged.supplierName }));
+
   const item = await prisma.$transaction(async (tx) => {
     const updated = await tx.supplierPipelineItem.update({
       where: { id: supplierId },
       data: {
+        supplierMasterId,
+        lineItemId: merged.lineItemId ?? null,
         supplierName: merged.supplierName.trim(),
         itemDescription: merged.itemDescription.trim(),
         status: merged.status ?? "waiting_quote",

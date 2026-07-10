@@ -2,6 +2,7 @@ import type {
   Deal,
   DealActivity,
   DealLineItem,
+  ProductMaster,
   SupplierPipelineItem,
 } from "@prisma/client";
 
@@ -76,7 +77,6 @@ export function serializeDeal(
     inquiry: deal.inquiry,
     brand: deal.brand,
     progress: deal.progress,
-    status: deal.status,
     wonDate: toIsoDate(deal.wonDate),
     lostReason: deal.lostReason,
     deliveryStart: toIsoDate(deal.deliveryStart),
@@ -92,7 +92,6 @@ export function serializeDeal(
     lineItems: lineItemSummaries,
     deliveryStatus: getDeliveryStatusLabel({
       progress: deal.progress,
-      status: deal.status,
       deliveryEnd: deal.deliveryEnd,
     }),
     currency: deal.currency,
@@ -106,10 +105,15 @@ export function serializeDeal(
   };
 }
 
-export function serializeLineItem(item: DealLineItem): LineItemDto {
+export function serializeLineItem(
+  item: DealLineItem & { product?: ProductMaster | null },
+): LineItemDto {
   return {
     id: item.id,
     dealId: item.dealId,
+    productId: item.productId,
+    sku: item.product?.sku ?? null,
+    category: item.product?.category ?? null,
     brand: item.brand,
     itemName: item.itemName,
     qty: Number(item.qty),
@@ -131,6 +135,8 @@ export function serializeSupplierItem(
   return {
     id: item.id,
     dealId: item.dealId,
+    supplierMasterId: item.supplierMasterId,
+    lineItemId: item.lineItemId,
     supplierName: item.supplierName,
     itemDescription: item.itemDescription,
     status: item.status,

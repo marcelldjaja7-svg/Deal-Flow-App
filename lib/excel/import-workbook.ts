@@ -7,7 +7,6 @@ import {
   getRowValue,
   mapBacklogPriority,
   mapBacklogReason,
-  mapDealStatus,
   mapProgress,
   mapSupplierStatus,
   mergeResults,
@@ -89,14 +88,9 @@ async function importDealsSheet(
       `deals-row-${i + 2}`;
     const progress = mapProgress(
       resolveField(row, columnMapping, "progress", ["Progress", "Stage"]) ||
-        resolveField(row, columnMapping, "status", ["Deal Status"]) ||
+        resolveField(row, columnMapping, "status", ["Deal Status", "Status", "Outcome"]) ||
         "inquiry",
     );
-    const statusValue = resolveField(row, columnMapping, "status", [
-      "Status",
-      "Outcome",
-    ]);
-    const status = statusValue ? mapDealStatus(statusValue) : "open";
 
     const data = {
       companyName,
@@ -118,7 +112,6 @@ async function importDealsSheet(
       inquiry: resolveField(row, columnMapping, "inquiry", ["Inquiry", "RFQ"]) || null,
       brand: resolveField(row, columnMapping, "brand", ["Brand"]) || null,
       progress,
-      status,
       poNumber:
         resolveField(row, columnMapping, "poNumber", ["PO Number", "PO#"]) || null,
       deliveryNotes:
@@ -207,6 +200,7 @@ async function importLineItemsSheet(
     const total =
       parseNumber(getRowValue(row, ["Total", "Total Amount"])) ?? amount;
     const sku = getRowValue(row, ["SKU", "Product SKU"]);
+    const category = getRowValue(row, ["Category"]) || null;
 
     let productId: string | null = null;
     if (sku) {
@@ -221,6 +215,7 @@ async function importLineItemsSheet(
         unitPrice,
         currency: deal.currency,
         sku: sku || null,
+        category,
       });
     }
 
@@ -303,7 +298,6 @@ async function importCustomersSheet(
           data: {
             ...data,
             progress: "inquiry",
-            status: "open",
             excelRowId: `customer-row-${i + 2}`,
             activities: { create: [{ actionType: "created", actor: "import" }] },
             stageHistory: {
@@ -495,7 +489,11 @@ async function importBacklogSheet(
       if (existing) {
         await prisma.backlogItem.update({
           where: { id: existing.id },
-          data: backlogData,
+          data: { ...backlogData, resolvedAt: null },
+        });
+        await prisma.deal.update({
+          where: { id: deal.id },
+          data: { isBacklogged: true },
         });
         result.updated++;
       } else {
@@ -564,7 +562,7 @@ async function importDeliveriesSheet(
             getRowValue(row, ["Delivery Notes", "Notes"]) || deal.deliveryNotes,
           progress: deliveryEnd
             ? mapProgress(
-                getRowValue(row, ["Progress"]) || "in_delivery",
+                getRowValue(row, ["Progress"]) || "on_delivery",
               )
             : deal.progress,
         },

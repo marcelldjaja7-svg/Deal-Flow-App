@@ -1,4 +1,4 @@
-import type { DealProgress, DealStatus } from "@prisma/client";
+import type { DealProgress } from "@prisma/client";
 
 export const DELIVERY_STATUS_LABELS = {
   pending: "Pending",
@@ -13,7 +13,6 @@ export type DeliveryStatusKey = keyof typeof DELIVERY_STATUS_LABELS;
 
 export function deriveDeliveryStatus(input: {
   progress: DealProgress;
-  status: DealStatus;
   deliveryEnd: Date | string | null;
 }) {
   const now = new Date();
@@ -24,24 +23,24 @@ export function deriveDeliveryStatus(input: {
         ? new Date(input.deliveryEnd)
         : null;
 
-  if (input.status === "lost") return "not_applicable" as const;
-  if (input.progress === "completed") return "delivered" as const;
+  if (input.progress === "lost") return "not_applicable" as const;
+  if (input.progress === "delivered") return "delivered" as const;
 
-  if (deliveryEnd && deliveryEnd < now && input.progress !== "lost") {
+  if (deliveryEnd && deliveryEnd < now) {
     return "overdue" as const;
   }
 
-  if (input.progress === "in_delivery") return "in_delivery" as const;
+  if (input.progress === "on_delivery") return "in_delivery" as const;
 
   if (
     deliveryEnd &&
     deliveryEnd >= now &&
-    ["won", "order_received", "in_delivery"].includes(input.progress)
+    ["order_received", "on_delivery"].includes(input.progress)
   ) {
     return "scheduled" as const;
   }
 
-  if (["won", "order_received"].includes(input.progress)) {
+  if (input.progress === "order_received") {
     return "scheduled" as const;
   }
 
@@ -50,7 +49,6 @@ export function deriveDeliveryStatus(input: {
 
 export function getDeliveryStatusLabel(input: {
   progress: DealProgress;
-  status: DealStatus;
   deliveryEnd: Date | string | null;
 }) {
   return DELIVERY_STATUS_LABELS[deriveDeliveryStatus(input)];

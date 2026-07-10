@@ -2,7 +2,6 @@ import type {
   BacklogPriority,
   BacklogReason,
   DealProgress,
-  DealStatus,
   SupplierStatus,
 } from "@prisma/client";
 
@@ -60,17 +59,19 @@ const PROGRESS_MAP: Record<string, DealProgress> = {
   inquiry: "inquiry",
   new: "inquiry",
   lead: "inquiry",
-  quoting: "quoting",
-  quote: "quoting",
-  negotiation: "negotiation",
-  negotiating: "negotiation",
+  quote: "quote",
+  quoting: "quote",
+  negotiation: "quote",
+  negotiating: "quote",
   orderreceived: "order_received",
   order: "order_received",
-  won: "won",
-  indelivery: "in_delivery",
-  delivering: "in_delivery",
-  completed: "completed",
-  done: "completed",
+  won: "order_received",
+  ondelivery: "on_delivery",
+  indelivery: "on_delivery",
+  delivering: "on_delivery",
+  delivered: "delivered",
+  completed: "delivered",
+  done: "delivered",
   lost: "lost",
   cancelled: "lost",
 };
@@ -78,17 +79,6 @@ const PROGRESS_MAP: Record<string, DealProgress> = {
 export function mapProgress(value: string): DealProgress {
   const key = value.toLowerCase().trim().replace(/[\s_-]+/g, "");
   return PROGRESS_MAP[key] ?? "inquiry";
-}
-
-const STATUS_MAP: Record<string, DealStatus> = {
-  open: "open",
-  won: "won",
-  lost: "lost",
-};
-
-export function mapDealStatus(value: string): DealStatus {
-  const key = value.toLowerCase().trim();
-  return STATUS_MAP[key] ?? "open";
 }
 
 const SUPPLIER_STATUS_MAP: Record<string, SupplierStatus> = {

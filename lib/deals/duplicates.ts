@@ -5,7 +5,6 @@ export type SimilarDeal = {
   companyName: string;
   inquiry: string | null;
   progress: string;
-  status: string;
   similarity: "exact" | "company" | "fuzzy";
 };
 
@@ -33,7 +32,6 @@ export async function findSimilarDeals(
       companyName: true,
       inquiry: true,
       progress: true,
-      status: true,
     },
   });
 

@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx";
 
 import prisma from "@/lib/prisma";
-import { DEAL_STATUS_LABELS } from "@/lib/deals/constants";
+import { DEAL_PROGRESS_LABELS } from "@/lib/deals/constants";
 import { serializeDeal } from "@/lib/deals/serialize";
 import { importWorkbookFromBuffer } from "@/lib/excel/import-workbook";
 
@@ -73,10 +73,9 @@ export async function exportDealsToBuffer() {
         Qty: deal.qty,
         Amount: deal.amount,
         "Total Amount": deal.totalAmount,
-        Status: DEAL_STATUS_LABELS[deal.status],
+        Progress: DEAL_PROGRESS_LABELS[deal.progress],
         "PO Number": deal.poNumber ?? "",
         "Delivery Status": deal.deliveryStatus,
-        Progress: deal.progress,
         "Delivery Start": deal.deliveryStart ?? "",
         "Delivery End": deal.deliveryEnd ?? "",
       })),

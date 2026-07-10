@@ -5,7 +5,7 @@ import {
   readExcelRange,
   storeTokens,
 } from "@/lib/excel/microsoft-graph";
-import { getRowValue, mapProgress, mapDealStatus, parseDate } from "@/lib/excel/import-helpers";
+import { getRowValue, mapProgress, parseDate } from "@/lib/excel/import-helpers";
 
 export type SyncConflict = {
   excelRowId: string;
@@ -59,8 +59,7 @@ function rowToDealFields(row: Record<string, string>) {
     location: getRowValue(row, ["Project Location", "Location"]) || null,
     inquiry: getRowValue(row, ["Inquiry"]) || null,
     brand: getRowValue(row, ["Brand"]) || null,
-    progress: mapProgress(getRowValue(row, ["Progress", "Deal Status"]) || "inquiry"),
-    status: mapDealStatus(getRowValue(row, ["Status"]) || "open"),
+    progress: mapProgress(getRowValue(row, ["Progress", "Deal Status", "Status"]) || "inquiry"),
     poNumber: getRowValue(row, ["PO Number"]) || null,
     deliveryStart: parseDate(getRowValue(row, ["Delivery Start"])),
     deliveryEnd: parseDate(getRowValue(row, ["Delivery End"])),

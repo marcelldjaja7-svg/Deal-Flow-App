@@ -1,5 +1,7 @@
 import prisma from "@/lib/prisma";
 
+import { syncProductToLinkedLineItems } from "./sync";
+
 export type ProductMasterInput = {
   sku?: string | null;
   name: string;
@@ -22,16 +24,18 @@ function aggregateSales(
     brand: string;
     qty: { toString(): string };
     totalAmount: { toString(): string };
-    deal: { status: string; companyName: string };
+    deal: { progress: string; companyName: string };
   }[],
 ) {
   const items = lineItems.filter((item) => item.productId === productId);
 
-  const soldItems = items.filter((item) =>
-    ["won", "open"].includes(item.deal.status),
+  const activeItems = items.filter((item) =>
+    !["delivered", "lost"].includes(item.deal.progress),
   );
 
-  const wonItems = items.filter((item) => item.deal.status === "won");
+  const wonItems = items.filter((item) =>
+    ["order_received", "on_delivery", "delivered"].includes(item.deal.progress),
+  );
 
   return {
     timesSold: items.length,
@@ -40,7 +44,7 @@ function aggregateSales(
       (sum, item) => sum + Number(item.totalAmount),
       0,
     ),
-    activeDeals: new Set(soldItems.map((item) => item.deal.companyName)).size,
+    activeDeals: new Set(activeItems.map((item) => item.deal.companyName)).size,
     wonDeals: new Set(wonItems.map((item) => item.deal.companyName)).size,
   };
 }
@@ -115,7 +119,7 @@ export async function listProductMasterData(options?: {
         brand: true,
         qty: true,
         totalAmount: true,
-        deal: { select: { status: true, companyName: true } },
+        deal: { select: { progress: true, companyName: true } },
       },
     }),
   ]);
@@ -202,8 +206,17 @@ export async function updateProductMaster(
       brand: true,
       qty: true,
       totalAmount: true,
-      deal: { select: { status: true, companyName: true } },
+      deal: { select: { progress: true, companyName: true } },
     },
+  });
+
+  await syncProductToLinkedLineItems(id, {
+    name: record.name,
+    brand: record.brand,
+    sku: record.sku,
+    category: record.category,
+    currency: record.currency,
+    unitPrice: record.listPrice ? Number(record.listPrice) : null,
   });
 
   return serializeProduct(record, aggregateSales(id, lineItems));
@@ -241,14 +254,28 @@ export async function findOrCreateProduct(input: {
   unitPrice?: number | null;
   currency?: string;
   sku?: string | null;
+  category?: string | null;
 }): Promise<string> {
   const name = input.name.trim();
   const brand = input.brand.trim();
   const sku = input.sku?.trim() || null;
+  const category = input.category?.trim() || null;
 
   if (sku) {
     const bySku = await prisma.productMaster.findUnique({ where: { sku } });
-    if (bySku) return bySku.id;
+    if (bySku) {
+      await prisma.productMaster.update({
+        where: { id: bySku.id },
+        data: {
+          name,
+          brand,
+          category: category ?? bySku.category,
+          listPrice: input.unitPrice ?? bySku.listPrice,
+          currency: input.currency ?? bySku.currency,
+        },
+      });
+      return bySku.id;
+    }
   }
 
   const candidates = await prisma.productMaster.findMany({
@@ -260,13 +287,27 @@ export async function findOrCreateProduct(input: {
     (product) => normalizeProductKey(product.name, product.brand) === targetKey,
   );
 
-  if (match) return match.id;
+  if (match) {
+    await prisma.productMaster.update({
+      where: { id: match.id },
+      data: {
+        sku: sku ?? undefined,
+        name,
+        brand,
+        category: category ?? undefined,
+        listPrice: input.unitPrice ?? undefined,
+        currency: input.currency ?? undefined,
+      },
+    });
+    return match.id;
+  }
 
   const created = await prisma.productMaster.create({
     data: {
       sku,
       name,
       brand,
+      category,
       listPrice: input.unitPrice ?? null,
       currency: input.currency ?? "USD",
       isActive: true,

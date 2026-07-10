@@ -249,7 +249,15 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 #### Saved Views
 - [x] Save current filters/sort as named view
 - [x] Load saved views from deals page
-- [x] Default views: "Hot deals", "Stuck at quoting" (seeded)
+- [x] Default views: "Hot deals", "Stuck at quote" (seeded)
+
+#### Deal Pipeline Integration (v1.3)
+- [x] Simplified progress to 6 stages; removed redundant deal status field
+- [x] Line items sync to Products catalog (SKU, name, brand, category, currency)
+- [x] Product picker on deal line items; bidirectional catalog sync
+- [x] Supplier allocation on deals with directory picker + optional line-item link
+- [x] Customer picker on deal form; Customers page links to deals
+- [x] Backlog ↔ deals sync (activity logging, Excel import fix, table badge)
 - [x] Delete saved views
 
 #### Export Enhancements

@@ -18,7 +18,8 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 |-------|------|-------|
 | **MVP** | Core Tracker | Deals CRUD, line items, supplier pipeline, backlog, dashboard KPIs, upcoming deliveries, XLSX import/export |
 | **v1.1** | Connected | Cloud Excel sync, scheduled email, column mapping, duplicates |
-| **v1.2** | Insights | WhatsApp summary, analytics charts, PDF export | ✅ Complete |
+| **v1.2** | Insights | WhatsApp summary, analytics charts, PDF export, deal pipeline integration |
+| **v1.3** | Tab integration | Cross-tab consistency (Deals · Backlog · Supplier · Deliveries) |
 | **v2** | Team | Multi-user, roles, audit trail, document attachments |
 
 | Phase | Status |
@@ -26,6 +27,7 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 | **MVP** | ✅ Complete |
 | **v1.1** | ✅ Complete |
 | **v1.2** | ✅ Complete |
+| **v1.3** | ✅ Complete |
 | **v2** | Planned |
 
 ---
@@ -40,7 +42,7 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 
 #### Deals Management
 - [x] Create, read, update, delete deals
-- [x] All core fields: company, PIC, contact, location, inquiry, brand, progress, status, PO number
+- [x] All core fields: company, PIC, contact, location, inquiry, brand, progress, customer PO number
 - [x] Deal list table view with Excel-aligned columns, sorting and filtering
 - [x] Deal kanban view with drag-and-drop stage changes
 - [x] Deal detail slide-over panel (line items, supplier pipeline, activity)
@@ -109,7 +111,7 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 - [x] Master Data nav section (Customers, Suppliers, Products)
 - [x] Design system tokens (light mode)
 - [x] Core components: buttons, inputs, tables, cards, modals, slide-over
-- [x] Status pills for progress, deal status, supplier status, delivery status
+- [x] Status pills for progress, supplier status, delivery status
 - [x] Empty states and loading states
 - [x] Search by company, PIC, brand, inquiry
 
@@ -259,6 +261,22 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 - [x] Customer picker on deal form; Customers page links to deals
 - [x] Backlog ↔ deals sync (activity logging, Excel import fix, table badge)
 - [x] Delete saved views
+
+#### Tab Integration — Deals · Backlog · Supplier (v1.3.1)
+
+**Status:** ✅ **Complete** (shipped on branch `cursor/tab-integration-6cae`, PR #10)
+
+- [x] Cursor rule + [TAB_INTEGRATION.md](TAB_INTEGRATION.md) guide
+- [x] Single backlog write path (`upsertBacklogForDeal`) + `assertBacklogConsistency`
+- [x] Excel backlog import via backlog service (no direct `isBacklogged` writes)
+- [x] Atomic `dealTotal` inside line-item transactions
+- [x] Customer PO vs supplier PO separation in serialization and Excel export
+- [x] Derived `procurementState` on deal detail
+- [x] Supplier-aware delivery risk (ETA after deadline, stuck >7 days)
+- [x] `deleteDeal` blocked when `po_issued`+ supplier items exist
+- [x] Supplier `lineItemId` validation; guardrails on `po_issued`+ edits
+- [x] Promote / progress suggestions when supplier status advances
+- [x] `npm run verify:integration` acceptance script
 
 #### Export Enhancements
 - [x] PDF analytics snapshot export
@@ -442,10 +460,11 @@ flowchart LR
 To begin implementation:
 
 1. Review [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) for feature details and acceptance criteria
-2. Review [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for UI specifications
-3. Review [DATA_MODEL.md](DATA_MODEL.md) for schema and migrations
-4. Review [INTEGRATIONS.md](INTEGRATIONS.md) for Excel, email, WhatsApp, and cron specs
-5. Pick features from the phase tables above; use Cursor with these docs as context
+2. Review [TAB_INTEGRATION.md](TAB_INTEGRATION.md) when changing Deals, Backlog, Supplier, or Deliveries
+3. Review [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for UI specifications
+4. Review [DATA_MODEL.md](DATA_MODEL.md) for schema and migrations
+5. Review [INTEGRATIONS.md](INTEGRATIONS.md) for Excel, email, WhatsApp, and cron specs
+6. Pick features from the phase tables above; use Cursor with these docs as context
 
 ### Implementation note
 

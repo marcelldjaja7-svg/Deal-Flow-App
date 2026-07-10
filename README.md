@@ -10,11 +10,11 @@ This repository includes a structured **instruction document set** that Cursor (
 
 Deal Flow elevates Excel-based sales tracking into a structured, analytics-ready system. The **MVP is complete** and ready for daily use. It maintains compatibility with your existing Excel workflow while providing:
 
-- **Deal management** — Excel-aligned table and kanban views, CRUD, line items, detail slide-over
+- **Deal management** — Excel-aligned table and kanban views, CRUD, line items, detail slide-over (6-stage `progress`; no separate deal status field)
 - **Master data** — Customer and supplier directories with order received / orders given rollups
-- **Supplier pipeline** — Per-deal tracking and global pipeline view
-- **Backlog** — Queue blocked deals; promote back to active pipeline
-- **Deliveries** — Overdue, due-this-week, and due-next-week severity bands
+- **Supplier pipeline** — Per-deal tracking, global pipeline view, derived procurement state on deal detail
+- **Backlog** — Single write path; queue blocked deals; promote back to active pipeline with consistency checks
+- **Deliveries** — Overdue, due-this-week, and due-next-week severity bands; supplier ETA / stuck risk flags
 - **Dashboard** — KPIs, pipeline funnel, brand breakdown, won/lost trend, attention queues
 - **Excel integration** — Multi-sheet XLSX import/export (deals, customers, suppliers, pipeline, backlog, deliveries, products, line items)
 - **Email reports** — Send pipeline report on demand via Resend (Settings + Dashboard)
@@ -32,19 +32,36 @@ The UI blends enterprise information density (SAP Fiori) with consumer-grade cla
 | Products | `/products` | Product catalog with qty sold, revenue, and deal rollups |
 | Supplier pipeline | `/suppliers` | Global procurement items with status filters |
 | Backlog | `/backlog` | Queue, promote, remove |
-| Deliveries | `/deliveries` | Severity bands, 7/14/30-day window |
+| Deliveries | `/deliveries` | Severity bands, supplier risk, 7/14/30-day window |
 | Analytics | `/analytics` | Pipeline velocity, win/loss, backlog aging, supplier scorecard, PDF export |
 | Settings | `/settings` | Multi-sheet Excel, email + WhatsApp reports, LAN/mobile guide |
 
 ### Deals table columns (Excel-aligned)
 
-Company Name · PIC · Contact Tel · Contact Email · Project Location · Inquiry · Brand · Qty · Amount · Total Amount · Deal Status · PO Number · Delivery Status
+Company Name · PIC · Contact Tel · Contact Email · Project Location · Inquiry · Brand · Qty · Amount · Total Amount · Progress · Customer PO · Delivery Status
+
+Supplier PO numbers are exported on a separate column/sheet — they are never mixed with the customer PO on the deal record.
+
+## Cross-tab integration
+
+Deals, Backlog, Supplier, and Deliveries are **projections of one deal aggregate**. Backlog and supplier data annotate deals; commercial fields (`dealTotal`, customer PO, line items) live on the deal only. Tabs join by `dealId`, not company name.
+
+Key rules (see [Tab Integration](docs/TAB_INTEGRATION.md)):
+
+- **Progress-only workflow** — `inquiry` → `quote` → `order_received` → `on_delivery` → `delivered` / `lost`
+- **Backlog** — active `BacklogItem` is source of truth; `isBacklogged` is a cache written only in `lib/backlog/service.ts`
+- **PO separation** — `Deal.poNumber` = customer PO; `SupplierPipelineItem.poNumber` = our PO to supplier
+- **Atomic totals** — `dealTotal` recalculated inside the same transaction as line-item mutations
+- **Delete guardrails** — deals with issued supplier POs (`po_issued`+) cannot be deleted
+
+Cursor agents: attach `.cursor/rules/tab-integration.mdc` or `docs/TAB_INTEGRATION.md` when editing deal/backlog/supplier/delivery code.
 
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
 | [Product Requirements](docs/PRODUCT_REQUIREMENTS.md) | Features, workflows, acceptance criteria, and glossary |
+| [Tab Integration](docs/TAB_INTEGRATION.md) | Cross-tab consistency: Deals · Backlog · Supplier · Deliveries |
 | [Design System](docs/DESIGN_SYSTEM.md) | SAP × Apple visual language, components, and screen layouts |
 | [Data Model](docs/DATA_MODEL.md) | Database schema, Excel column mapping, and validation rules |
 | [Integrations](docs/INTEGRATIONS.md) | Excel sync, email reports, WhatsApp, and scheduled jobs |
@@ -115,6 +132,7 @@ npm run db:reset
 | `npm run db:seed` | Seed settings and sample data |
 | `npm run db:studio` | Open Prisma Studio |
 | `npm run db:reset` | Reset database and re-seed |
+| `npm run verify:integration` | Run tab-integration acceptance checks (procurement, delivery risk) |
 
 Local development uses **SQLite** (`file:./prisma/dev.db`). For production, set `DATABASE_URL` to PostgreSQL in `.env`.
 
@@ -146,13 +164,18 @@ See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for full integration details.
 │   ├── layout/                 # App shell, sidebar (Deal Flow)
 │   └── shared/                 # Buttons, inputs, pills, modals
 ├── lib/
-│   ├── deals/                  # Deal services, validation, serialization
+│   ├── deals/                  # Deal services, validation, serialization, procurement rollup
+│   ├── backlog/                # Backlog service + isBacklogged consistency
+│   ├── deliveries/             # Upcoming deliveries + supplier risk
 │   ├── customers/              # Customer master data aggregation
 │   ├── products/               # Product master data + sales analytics
 │   ├── supplier-masters/       # Supplier directory + pipeline rollups
 │   ├── dashboard/              # Dashboard analytics queries
 │   ├── email/                  # Report generation and Resend delivery
 │   └── excel/                  # XLSX import/export
+├── .cursor/rules/              # Cursor agent rules (e.g. tab-integration.mdc)
+├── scripts/
+│   └── verify-tab-integration.ts
 ├── prisma/
 │   ├── schema.prisma           # Full MVP schema
 │   ├── migrations/
@@ -166,7 +189,7 @@ See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for full integration details.
 |-------|-------|--------|
 | **MVP** | Core tracker with master data, analytics dashboard, XLSX, email reports | **Complete** |
 | **v1.1** | Cloud Excel sync, scheduled email summaries | Planned |
-| **v1.2** | WhatsApp, analytics page, saved views, PDF export | **Complete** |
+| **v1.2** | WhatsApp, analytics page, saved views, PDF export, deal pipeline + tab integration | **Complete** |
 | **v2** | Multi-user, roles, audit trail, attachments | Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed feature lists per phase.
@@ -176,6 +199,9 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed feature lists per phase.
 Attach the relevant docs as context when building features:
 
 ```
+@docs/TAB_INTEGRATION.md
+Keep backlog, supplier, and deal totals consistent when changing line items.
+
 @docs/PRODUCT_REQUIREMENTS.md
 Implement the backlog promote workflow per acceptance criteria.
 
@@ -186,7 +212,7 @@ Build the deal detail slide-over with line items and supplier pipeline.
 Add cloud Excel two-way sync with Microsoft Graph OAuth.
 
 @docs/ROADMAP.md
-Pick the next v1.1 sprint items and implement in order.
+Pick the next v2 sprint items and implement in order.
 ```
 
 ### Key assumptions (from spec)

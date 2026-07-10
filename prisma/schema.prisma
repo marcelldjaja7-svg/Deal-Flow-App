@@ -18,12 +18,12 @@ enum DealProgress {
   quote
   po_received
   no_response
+  done
 }
 
 enum CustomerDeliveryStatus {
-  waiting_for_warehouse
   preparing_item
-  on_delivery
+  to_be_delivered
   delivered
 }
 

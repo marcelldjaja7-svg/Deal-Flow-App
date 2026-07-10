@@ -300,6 +300,32 @@ export function DealForm({
 
       {showDeliveryFields ? (
         <div className="grid gap-4 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] p-4 sm:grid-cols-2">
+          <Input
+            label="Inquiry Date"
+            name="inquiryDate"
+            type="date"
+            value={form.inquiryDate?.slice(0, 10) ?? ""}
+            onChange={(event) =>
+              update(
+                "inquiryDate",
+                event.target.value
+                  ? new Date(event.target.value).toISOString()
+                  : null,
+              )
+            }
+          />
+          <Input
+            label="PO Date"
+            name="poDate"
+            type="date"
+            value={form.poDate?.slice(0, 10) ?? ""}
+            onChange={(event) =>
+              update(
+                "poDate",
+                event.target.value ? new Date(event.target.value).toISOString() : null,
+              )
+            }
+          />
           <Select
             label="Delivery Status *"
             name="customerDeliveryStatus"
@@ -350,7 +376,24 @@ export function DealForm({
             />
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Inquiry Date"
+            name="inquiryDate"
+            type="date"
+            value={form.inquiryDate?.slice(0, 10) ?? ""}
+            onChange={(event) =>
+              update(
+                "inquiryDate",
+                event.target.value
+                  ? new Date(event.target.value).toISOString()
+                  : null,
+              )
+            }
+          />
+        </div>
+      )}
 
       <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-muted)] p-4">
         {initial?.id ? (
@@ -400,35 +443,6 @@ export function DealForm({
           />
         </div>
       ) : null}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Input
-          label="Inquiry Date"
-          name="inquiryDate"
-          type="date"
-          value={form.inquiryDate?.slice(0, 10) ?? ""}
-          onChange={(event) =>
-            update(
-              "inquiryDate",
-              event.target.value
-                ? new Date(event.target.value).toISOString()
-                : null,
-            )
-          }
-        />
-        <Input
-          label="PO Date"
-          name="poDate"
-          type="date"
-          value={form.poDate?.slice(0, 10) ?? ""}
-          onChange={(event) =>
-            update(
-              "poDate",
-              event.target.value ? new Date(event.target.value).toISOString() : null,
-            )
-          }
-        />
-      </div>
 
       <div>
         <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-text-secondary)]">

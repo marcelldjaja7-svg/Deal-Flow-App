@@ -11,6 +11,7 @@ import {
 const PIPELINE_STAGES: DealProgress[] = [
   ...ACTIVE_PIPELINE_PROGRESS,
   "no_response",
+  "done",
 ];
 
 function daysBetween(start: Date, end: Date) {

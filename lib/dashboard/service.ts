@@ -151,7 +151,7 @@ export async function getDashboardData() {
     }),
     prisma.supplierPipelineItem.count({ where: { dealId: { not: null } } }),
     prisma.deal.count({
-      where: { customerDeliveryStatus: "on_delivery" },
+      where: { customerDeliveryStatus: "to_be_delivered" },
     }),
     prisma.deal.groupBy({
       by: ["lostReason"],

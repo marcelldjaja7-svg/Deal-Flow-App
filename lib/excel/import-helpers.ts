@@ -67,8 +67,8 @@ const PROGRESS_MAP: Record<string, DealProgress> = {
   indelivery: "po_received",
   delivering: "po_received",
   delivered: "po_received",
-  completed: "po_received",
-  done: "po_received",
+  completed: "done",
+  done: "done",
   noresponse: "no_response",
   lost: "no_response",
   cancelled: "no_response",
@@ -80,12 +80,13 @@ export function mapProgress(value: string): DealProgress {
 }
 
 const CUSTOMER_DELIVERY_STATUS_MAP: Record<string, CustomerDeliveryStatus> = {
-  waitingforwarehouse: "waiting_for_warehouse",
-  warehouse: "waiting_for_warehouse",
   preparingitem: "preparing_item",
   preparing: "preparing_item",
-  ondelivery: "on_delivery",
-  indelivery: "on_delivery",
+  tobedelivered: "to_be_delivered",
+  waitingforwarehouse: "to_be_delivered",
+  warehouse: "to_be_delivered",
+  ondelivery: "to_be_delivered",
+  indelivery: "to_be_delivered",
   delivered: "delivered",
   completed: "delivered",
 };

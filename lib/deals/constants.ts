@@ -5,16 +5,16 @@ export const DEAL_PROGRESS_LABELS: Record<DealProgress, string> = {
   quote: "Quote",
   po_received: "PO Received",
   no_response: "No Response",
+  done: "Done",
 };
 
 export const CUSTOMER_DELIVERY_STATUS_LABELS: Record<CustomerDeliveryStatus, string> = {
-  waiting_for_warehouse: "Waiting for Warehouse",
   preparing_item: "Preparing Item",
-  on_delivery: "On Delivery",
+  to_be_delivered: "To Be Delivered",
   delivered: "Delivered",
 };
 
-export const CLOSED_DEAL_PROGRESS: DealProgress[] = ["no_response"];
+export const CLOSED_DEAL_PROGRESS: DealProgress[] = ["no_response", "done"];
 
 export const ACTIVE_PIPELINE_PROGRESS: DealProgress[] = [
   "inquiry",
@@ -22,7 +22,7 @@ export const ACTIVE_PIPELINE_PROGRESS: DealProgress[] = [
   "po_received",
 ];
 
-export const WON_DEAL_PROGRESS: DealProgress[] = ["po_received"];
+export const WON_DEAL_PROGRESS: DealProgress[] = ["po_received", "done"];
 
 export const LOST_REASON_LABELS = {
   price: "Lost on Price",
@@ -49,8 +49,8 @@ export const CUSTOMER_DELIVERY_STATUS_OPTIONS = Object.entries(
   label,
 }));
 
-/** Deals with a PO — show delivery status and expected delivery date fields */
-export const DELIVERY_TRACKED_PROGRESS: DealProgress[] = ["po_received"];
+/** Deals with fulfillment tracking — show delivery status and date fields */
+export const DELIVERY_TRACKED_PROGRESS: DealProgress[] = ["po_received", "done"];
 
 export const SORTABLE_DEAL_FIELDS = [
   "companyName",
@@ -113,4 +113,5 @@ export const KANBAN_COLUMNS: DealProgress[] = [
   "quote",
   "po_received",
   "no_response",
+  "done",
 ];

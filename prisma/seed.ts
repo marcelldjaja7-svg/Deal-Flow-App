@@ -140,7 +140,7 @@ async function main() {
         wonDate: new Date(now - 14 * day),
         poDate: new Date(now - 14 * day),
         expectedDeliveryDate: new Date(now + 3 * day),
-        customerDeliveryStatus: "on_delivery",
+        customerDeliveryStatus: "to_be_delivered",
         currency: "USD",
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {

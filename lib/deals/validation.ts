@@ -35,10 +35,12 @@ function validateDeliveryFields(
   if (!DELIVERY_TRACKED_PROGRESS.includes(progress)) return;
 
   if (!customerDeliveryStatus) {
-    errors.customerDeliveryStatus = "Delivery status is required for PO Received deals";
+    errors.customerDeliveryStatus =
+      "Delivery status is required for PO Received and Done deals";
   }
   if (!expectedDeliveryDate) {
-    errors.expectedDeliveryDate = "Expected delivery date is required for PO Received deals";
+    errors.expectedDeliveryDate =
+      "Expected delivery date is required for PO Received and Done deals";
   }
 }
 

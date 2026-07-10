@@ -7,6 +7,7 @@ const progressStyles: Record<DealProgress, string> = {
   quote: "border-[#f0d78c] bg-[#fff8e6] text-[#9a6700]",
   po_received: "border-[#a7e8c0] bg-[#e6f9ee] text-[#047857]",
   no_response: "border-[#fca5a5] bg-[#fee2e2] text-[#b91c1c]",
+  done: "border-[#c4b5fd] bg-[#ede9fe] text-[#5b21b6]",
 };
 
 type StatusPillProps = { kind: "progress"; value: DealProgress };

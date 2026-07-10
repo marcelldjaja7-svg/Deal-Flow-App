@@ -16,9 +16,9 @@ alwaysApply: false
 # Deals · Supplier Pipeline · Deliveries — cross-tab consistency
 
 - The tabs are projections of the Deal aggregate. Supplier allocations and delivery fields annotate a deal; they never own commercial fields. Read shared fields by `dealId` join, never copy them or match on company name strings.
-- There is **no `Deal.status` field**. Workflow uses `progress` only: `inquiry`, `quote`, `po_received`, `no_response`. Use `CLOSED_DEAL_PROGRESS`, `WON_DEAL_PROGRESS`, and `ACTIVE_PIPELINE_PROGRESS` from `lib/deals/constants.ts`.
-- **Customer delivery** is separate from deal progress: `customerDeliveryStatus` (`waiting_for_warehouse`, `preparing_item`, `on_delivery`, `delivered`) plus `expectedDeliveryDate` and computed ETA. Edited on the Deals tab for PO Received deals.
-- **Supplier allocations** on a deal are `supplierName` + `category` only. Supplier Pipeline matches categories to line items and rolls up GPM using `ProductMaster.costPrice`.
+- There is **no `Deal.status` field**. Workflow uses `progress` only: `inquiry`, `quote`, `po_received`, `no_response`, `done`. Use `CLOSED_DEAL_PROGRESS`, `WON_DEAL_PROGRESS`, and `ACTIVE_PIPELINE_PROGRESS` from `lib/deals/constants.ts`.
+- **Customer delivery** is separate from deal progress: `customerDeliveryStatus` (`preparing_item`, `to_be_delivered`, `delivered`) plus `expectedDeliveryDate` and computed ETA. Edited on the Deals tab for PO Received and Done deals.
+- **Supplier allocations** on a deal are `supplierName` + `category` only. Supplier Pipeline matches categories to line items (exact match, one line item per deal max once) and rolls up GPM using `ProductMaster.costPrice`.
 - **No backlog** — do not reintroduce `BacklogItem`, `isBacklogged`, or `/backlog` routes.
 - Recompute `dealTotal` inside the same `$transaction` as any line-item mutation.
 - `Deal.poNumber` is the **customer** PO; `SupplierPipelineItem.poNumber` is **our** PO to a supplier. Keep them distinct in `serializeDeal`.

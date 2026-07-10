@@ -8,7 +8,7 @@ A professional web application for tracking sales pipelines, managing deals, mon
 
 Deal Flow elevates Excel-based sales tracking into a structured, analytics-ready system. The **MVP is complete** and ready for daily use. It maintains compatibility with your existing Excel workflow while providing:
 
-- **Deal management** — Excel-aligned table and kanban views, CRUD, line items, detail slide-over (4-stage `progress` + separate customer delivery status)
+- **Deal management** — Excel-aligned table and kanban views, CRUD, line items, detail slide-over (5-stage `progress` + 3-value customer delivery status)
 - **Master data** — Customer and supplier directories; product catalog with averaged unit cost
 - **Supplier pipeline** — Per-supplier deal rows with GPM (unit cost from Products master, matched by category)
 - **Deliveries** — PO Received deals with expected delivery date, ETA, PIC, location, and line items
@@ -38,13 +38,13 @@ Company Name · PIC · Contact Tel · Contact Email · Project Location · Inqui
 
 Supplier PO numbers are exported on a separate column/sheet — they are never mixed with the customer PO on the deal record.
 
-## Workflow model (v1.4)
+## Workflow model (v1.4.1)
 
 | Layer | Values | Where edited |
 |-------|--------|--------------|
-| **Deal progress** | Inquiry, Quote, PO Received, No Response | Deals tab |
-| **Customer delivery status** | Waiting for Warehouse, Preparing Item, On Delivery, Delivered | Deals tab (PO Received deals) |
-| **Dates** | Inquiry Date, PO Date, Expected Delivery Date (+ auto ETA) | Deals tab |
+| **Deal progress** | Inquiry, Quote, PO Received, No Response, Done | Deals tab |
+| **Customer delivery status** | Preparing Item, To Be Delivered, Delivered | Deals tab (PO Received / Done deals) |
+| **Dates** | Inquiry Date, PO Date (with delivery section), Expected Delivery Date (+ auto ETA) | Deals tab |
 | **Supplier allocation** | Supplier + Category (matches line-item categories) | Edit Deal → Suppliers |
 | **Unit cost** | Averaged in Products master (`costPrice`) | Products tab |
 
@@ -56,8 +56,8 @@ Deals, Supplier Pipeline, and Deliveries are **projections of one deal aggregate
 
 Key rules:
 
-- **Progress** — `inquiry` → `quote` → `po_received` / `no_response`
-- **Delivery** — `customerDeliveryStatus` + `expectedDeliveryDate` on PO Received deals; ETA computed from today
+- **Progress** — `inquiry` → `quote` → `po_received` / `no_response` / `done`
+- **Delivery** — 3-value `customerDeliveryStatus` + `expectedDeliveryDate` on PO Received deals; Deliveries overview shows date buckets and status counts
 - **PO separation** — `Deal.poNumber` = customer PO; optional `SupplierPipelineItem.poNumber` = our PO to supplier
 - **Atomic totals** — `dealTotal` recalculated inside the same transaction as line-item mutations
 - **Supplier pipeline GPM** — unit cost from `ProductMaster.costPrice`; rows match supplier category to line-item product category
@@ -182,7 +182,7 @@ See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for full integration details.
 |-------|-------|--------|
 | **MVP** | Core tracker with master data, dashboard, XLSX, email reports | **Complete** |
 | **v1.2–v1.3** | Analytics, tab integration, procurement rollup | **Complete** (superseded in v1.4) |
-| **v1.4** | Workflow simplification: 4-stage progress, delivery status, GPM pipeline, remove backlog | **Complete** |
+| **v1.4.1** | Done progress, 3-value delivery status, pipeline dedup, deliveries KPI layout | **Complete** |
 | **v2** | Multi-user, roles, audit trail, attachments | Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed feature lists per phase.

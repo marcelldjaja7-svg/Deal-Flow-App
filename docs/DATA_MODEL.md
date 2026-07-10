@@ -2,9 +2,9 @@
 
 Cross-tab consistency rules: [TAB_INTEGRATION.md](./TAB_INTEGRATION.md).
 
-> **v1.4 update:** Backlog removed. Deal progress is 4 stages. Customer delivery is `customerDeliveryStatus` + `expectedDeliveryDate`. Supplier pipeline items use `category` only. See `prisma/schema.prisma` for the source of truth; sections below may reference legacy fields from earlier phases.
+> **v1.4.1 update:** Deal progress adds `done`. Customer delivery is 3 values: `preparing_item`, `to_be_delivered`, `delivered`. Supplier pipeline dedupes line items per deal. See `prisma/schema.prisma`.
 
-## Current enums (v1.4)
+## Current enums (v1.4.1)
 
 ### `DealProgress`
 
@@ -14,14 +14,14 @@ Cross-tab consistency rules: [TAB_INTEGRATION.md](./TAB_INTEGRATION.md).
 | `quote` | Quote |
 | `po_received` | PO Received |
 | `no_response` | No Response |
+| `done` | Done |
 
 ### `CustomerDeliveryStatus`
 
 | Value | Label |
 |-------|-------|
-| `waiting_for_warehouse` | Waiting for Warehouse |
 | `preparing_item` | Preparing Item |
-| `on_delivery` | On Delivery |
+| `to_be_delivered` | To Be Delivered |
 | `delivered` | Delivered |
 
 ### Key `Deal` date fields

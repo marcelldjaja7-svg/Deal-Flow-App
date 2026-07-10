@@ -36,11 +36,11 @@ flowchart TB
 
 | Topic | Rule |
 |-------|------|
-| **Deal progress** | `inquiry` → `quote` → `po_received` / `no_response` |
-| **Open / won / closed** | `ACTIVE_PIPELINE_PROGRESS`, `WON_DEAL_PROGRESS` (`po_received`), `CLOSED_DEAL_PROGRESS` (`no_response`) in `lib/deals/constants.ts` |
-| **Customer delivery** | `customerDeliveryStatus` on PO Received deals: `waiting_for_warehouse`, `preparing_item`, `on_delivery`, `delivered` |
+| **Deal progress** | `inquiry` → `quote` → `po_received` / `no_response` / `done` |
+| **Open / won / closed** | `ACTIVE_PIPELINE_PROGRESS`, `WON_DEAL_PROGRESS` (`po_received`, `done`), `CLOSED_DEAL_PROGRESS` (`no_response`, `done`) in `lib/deals/constants.ts` |
+| **Customer delivery** | `customerDeliveryStatus` on PO Received / Done deals: `preparing_item`, `to_be_delivered`, `delivered` |
 | **Delivery dates** | `expectedDeliveryDate` required for PO Received; ETA = days from today via `lib/deals/delivery-status.ts` |
-| **Inquiry / PO dates** | `inquiryDate`, `poDate` for cycle-time tracking (no next-action note) |
+| **Inquiry / PO dates** | Shown with delivery section on deal form (`inquiryDate`, `poDate`) |
 
 **Removed in v1.4:** Backlog tab, `BacklogItem`, `isBacklogged`, supplier item status enum, procurement rollup.
 
@@ -63,6 +63,7 @@ flowchart TB
 | Item | Rule |
 |------|------|
 | Source | PO Received deals with `expectedDeliveryDate`, not yet `delivered` |
+| Overview KPIs | Row 1: Overdue, Due this week, Due next week, Due this month. Row 2: counts by `customerDeliveryStatus` |
 | Fields shown | Company, PIC, location, delivery status, ETA, line items, suppliers |
 | Edit location | Deals tab (deliveries is read-only projection) |
 
@@ -86,7 +87,7 @@ flowchart TB
 npm run verify:integration
 ```
 
-Checks: 4-stage progress labels, ETA calculation, overdue/today labels.
+Checks: 5-stage progress labels, ETA calculation, overdue/today labels.
 
 ---
 

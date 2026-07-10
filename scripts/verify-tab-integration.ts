@@ -10,7 +10,7 @@ function assert(condition: boolean, message: string) {
   console.log(`OK: ${message}`);
 }
 
-assert(Object.keys(DEAL_PROGRESS_LABELS).length === 4, "deal progress has 4 stages");
+assert(Object.keys(DEAL_PROGRESS_LABELS).length === 5, "deal progress has 5 stages");
 
 const tomorrow = new Date();
 tomorrow.setDate(tomorrow.getDate() + 3);

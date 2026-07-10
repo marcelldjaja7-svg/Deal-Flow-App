@@ -12,9 +12,9 @@ function categoriesMatch(
   const supplier = normalizeCategory(supplierCategory);
   const item = normalizeCategory(lineItemCategory);
 
-  if (!supplier) return true;
+  if (!supplier) return false;
   if (!item) return false;
-  return supplier === item || item.includes(supplier) || supplier.includes(item);
+  return supplier === item;
 }
 
 export async function listSupplierPipeline(filters?: {
@@ -57,6 +57,7 @@ export async function listSupplierPipeline(filters?: {
   });
 
   const rows: SupplierPipelineRow[] = [];
+  const claimedLineItems = new Map<string, Set<string>>();
 
   for (const supplierItem of supplierItems) {
     const deal = supplierItem.deal;
@@ -66,14 +67,14 @@ export async function listSupplierPipeline(filters?: {
       continue;
     }
 
-    const matchedLineItems = deal.lineItems.filter((lineItem) =>
-      categoriesMatch(supplierItem.category, lineItem.product?.category),
-    );
+    const claimed = claimedLineItems.get(deal.id) ?? new Set<string>();
 
-    const itemsToShow =
-      matchedLineItems.length > 0 ? matchedLineItems : deal.lineItems;
+    const matchedLineItems = deal.lineItems.filter((lineItem) => {
+      if (claimed.has(lineItem.id)) return false;
+      return categoriesMatch(supplierItem.category, lineItem.product?.category);
+    });
 
-    if (itemsToShow.length === 0) {
+    if (matchedLineItems.length === 0) {
       rows.push({
         id: `${supplierItem.id}-empty`,
         supplierName: supplierItem.supplierName,
@@ -96,7 +97,10 @@ export async function listSupplierPipeline(filters?: {
       continue;
     }
 
-    for (const lineItem of itemsToShow) {
+    for (const lineItem of matchedLineItems) {
+      claimed.add(lineItem.id);
+      claimedLineItems.set(deal.id, claimed);
+
       const qty = Number(lineItem.qty);
       const amount = Number(lineItem.amount);
       const totalAmount = Number(lineItem.totalAmount);

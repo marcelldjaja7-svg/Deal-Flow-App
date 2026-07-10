@@ -1,6 +1,6 @@
 # Product Requirements — Deal Flow (ERP Sales & Deals Tracker)
 
-> **v1.4 workflow (current):** Deal progress is `inquiry` → `quote` → `po_received` / `no_response`. Customer delivery uses `customerDeliveryStatus` + `expectedDeliveryDate` (ETA). Backlog removed. Supplier deal allocations are `category` only. Supplier Pipeline shows GPM from Products unit cost. Sections below may describe earlier v1.3 fields — see [TAB_INTEGRATION.md](./TAB_INTEGRATION.md) and `prisma/schema.prisma`.
+> **v1.4.1 workflow (current):** Deal progress adds `done`. Customer delivery: `preparing_item`, `to_be_delivered`, `delivered`. Supplier pipeline dedupes line items per deal. See [TAB_INTEGRATION.md](./TAB_INTEGRATION.md).
 
 ## 1. Overview
 

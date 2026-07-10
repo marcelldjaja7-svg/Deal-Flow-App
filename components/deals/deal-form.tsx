@@ -1,0 +1,280 @@
+"use client";
+
+import type { DealProgress, DealStatus, LostReason } from "@prisma/client";
+import { useState } from "react";
+
+import { Button } from "@/components/shared/button";
+import { Input } from "@/components/shared/input";
+import { Select } from "@/components/shared/select";
+import {
+  DEAL_PROGRESS_OPTIONS,
+  DEAL_STATUS_OPTIONS,
+  LOST_REASON_OPTIONS,
+} from "@/lib/deals/constants";
+import type { DealInput, DealListItem } from "@/lib/deals/types";
+
+type DealFormProps = {
+  initial?: DealListItem | null;
+  onSubmit: (data: DealInput) => Promise<void>;
+  onCancel: () => void;
+  isSubmitting?: boolean;
+  errors?: Record<string, string>;
+};
+
+const emptyForm: DealInput = {
+  companyName: "",
+  pic: "",
+  contactTel: "",
+  contactEmail: "",
+  location: "",
+  inquiry: "",
+  brand: "",
+  progress: "inquiry",
+  status: "open",
+  currency: "USD",
+  tags: [],
+  notes: "",
+};
+
+export function DealForm({
+  initial,
+  onSubmit,
+  onCancel,
+  isSubmitting,
+  errors = {},
+}: DealFormProps) {
+  const [form, setForm] = useState<DealInput>(() =>
+    initial
+      ? {
+          companyName: initial.companyName,
+          pic: initial.pic,
+          contactTel: initial.contactTel ?? "",
+          contactEmail: initial.contactEmail ?? "",
+          location: initial.location ?? "",
+          inquiry: initial.inquiry ?? "",
+          brand: initial.brand ?? "",
+          progress: initial.progress,
+          status: initial.status,
+          wonDate: initial.wonDate,
+          lostReason: initial.lostReason,
+          deliveryStart: initial.deliveryStart,
+          deliveryEnd: initial.deliveryEnd,
+          deliveryNotes: initial.deliveryNotes ?? "",
+          currency: initial.currency,
+          nextActionDate: initial.nextActionDate,
+          nextActionNote: initial.nextActionNote ?? "",
+          tags: initial.tags,
+          notes: initial.notes ?? "",
+        }
+      : emptyForm,
+  );
+
+  const update = <K extends keyof DealInput>(key: K, value: DealInput[K]) => {
+    setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await onSubmit(form);
+  };
+
+  const showDeliveryFields =
+    form.progress === "order_received" ||
+    form.progress === "won" ||
+    form.progress === "in_delivery" ||
+    form.progress === "completed";
+
+  return (
+    <form className="space-y-5" onSubmit={handleSubmit}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input
+          label="Company Name *"
+          name="companyName"
+          value={form.companyName}
+          onChange={(event) => update("companyName", event.target.value)}
+          error={errors.companyName}
+          required
+        />
+        <Input
+          label="PIC *"
+          name="pic"
+          value={form.pic}
+          onChange={(event) => update("pic", event.target.value)}
+          error={errors.pic}
+          required
+        />
+        <Input
+          label="Contact Tel"
+          name="contactTel"
+          value={form.contactTel ?? ""}
+          onChange={(event) => update("contactTel", event.target.value)}
+        />
+        <Input
+          label="Contact Email"
+          name="contactEmail"
+          type="email"
+          value={form.contactEmail ?? ""}
+          onChange={(event) => update("contactEmail", event.target.value)}
+          error={errors.contactEmail}
+        />
+        <Input
+          label="Location"
+          name="location"
+          value={form.location ?? ""}
+          onChange={(event) => update("location", event.target.value)}
+        />
+        <Input
+          label="Brand"
+          name="brand"
+          value={form.brand ?? ""}
+          onChange={(event) => update("brand", event.target.value)}
+        />
+      </div>
+
+      <div>
+        <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-text-secondary)]">
+          Inquiry
+        </label>
+        <textarea
+          className="min-h-24 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)] focus:ring-3 focus:ring-[rgba(0,113,227,0.2)]"
+          value={form.inquiry ?? ""}
+          onChange={(event) => update("inquiry", event.target.value)}
+        />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Select
+          label="Progress"
+          name="progress"
+          value={form.progress}
+          onChange={(event) =>
+            update("progress", event.target.value as DealProgress)
+          }
+          options={DEAL_PROGRESS_OPTIONS.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+          error={errors.progress}
+        />
+        <Select
+          label="Status"
+          name="status"
+          value={form.status}
+          onChange={(event) => update("status", event.target.value as DealStatus)}
+          options={DEAL_STATUS_OPTIONS.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+          error={errors.status}
+        />
+      </div>
+
+      {form.status === "lost" ? (
+        <Select
+          label="Lost Reason *"
+          name="lostReason"
+          value={form.lostReason ?? ""}
+          onChange={(event) =>
+            update("lostReason", event.target.value as LostReason)
+          }
+          options={[
+            { value: "", label: "Select reason" },
+            ...LOST_REASON_OPTIONS.map((option) => ({
+              value: option.value,
+              label: option.label,
+            })),
+          ]}
+          error={errors.lostReason}
+        />
+      ) : null}
+
+      {showDeliveryFields ? (
+        <div className="grid gap-4 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] p-4 sm:grid-cols-2">
+          <Input
+            label="Delivery Start *"
+            name="deliveryStart"
+            type="date"
+            value={form.deliveryStart?.slice(0, 10) ?? ""}
+            onChange={(event) =>
+              update(
+                "deliveryStart",
+                event.target.value
+                  ? new Date(event.target.value).toISOString()
+                  : null,
+              )
+            }
+            error={errors.deliveryStart}
+          />
+          <Input
+            label="Delivery End *"
+            name="deliveryEnd"
+            type="date"
+            value={form.deliveryEnd?.slice(0, 10) ?? ""}
+            onChange={(event) =>
+              update(
+                "deliveryEnd",
+                event.target.value
+                  ? new Date(event.target.value).toISOString()
+                  : null,
+              )
+            }
+            error={errors.deliveryEnd}
+          />
+          <div className="sm:col-span-2">
+            <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-text-secondary)]">
+              Delivery Notes
+            </label>
+            <textarea
+              className="min-h-20 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)] focus:ring-3 focus:ring-[rgba(0,113,227,0.2)]"
+              value={form.deliveryNotes ?? ""}
+              onChange={(event) => update("deliveryNotes", event.target.value)}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input
+          label="Next Action Date"
+          name="nextActionDate"
+          type="date"
+          value={form.nextActionDate?.slice(0, 10) ?? ""}
+          onChange={(event) =>
+            update(
+              "nextActionDate",
+              event.target.value
+                ? new Date(event.target.value).toISOString()
+                : null,
+            )
+          }
+        />
+        <Input
+          label="Next Action Note"
+          name="nextActionNote"
+          value={form.nextActionNote ?? ""}
+          onChange={(event) => update("nextActionNote", event.target.value)}
+        />
+      </div>
+
+      <div>
+        <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-text-secondary)]">
+          Notes
+        </label>
+        <textarea
+          className="min-h-20 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)] focus:ring-3 focus:ring-[rgba(0,113,227,0.2)]"
+          value={form.notes ?? ""}
+          onChange={(event) => update("notes", event.target.value)}
+        />
+      </div>
+
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" type="button" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? "Saving..." : initial ? "Update Deal" : "Create Deal"}
+        </Button>
+      </div>
+    </form>
+  );
+}

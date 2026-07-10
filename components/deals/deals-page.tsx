@@ -1,0 +1,533 @@
+"use client";
+
+import type { DealProgress } from "@prisma/client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
+import { DealForm } from "@/components/deals/deal-form";
+import { Button } from "@/components/shared/button";
+import { Input } from "@/components/shared/input";
+import { Modal } from "@/components/shared/modal";
+import { Select } from "@/components/shared/select";
+import { StatusPill } from "@/components/shared/status-pill";
+import {
+  DEAL_PROGRESS_OPTIONS,
+  DEAL_STATUS_OPTIONS,
+  SORTABLE_DEAL_FIELDS,
+} from "@/lib/deals/constants";
+import type { DealInput, DealListItem, DealListResponse } from "@/lib/deals/types";
+import { formatCurrency, formatDate } from "@/lib/format";
+
+type DealsPageProps = {
+  initialData: DealListResponse;
+};
+
+type ModalMode = "create" | "edit" | null;
+
+export function DealsPage({ initialData }: DealsPageProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const [data, setData] = useState(initialData);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [modalMode, setModalMode] = useState<ModalMode>(null);
+  const [editingDeal, setEditingDeal] = useState<DealListItem | null>(null);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const queryString = searchParams.toString();
+
+  const filters = useMemo(
+    () => ({
+      search: searchParams.get("search") ?? "",
+      progress: searchParams.get("progress") ?? "",
+      status: searchParams.get("status") ?? "",
+      sort: searchParams.get("sort") ?? "updatedAt",
+      order: searchParams.get("order") ?? "desc",
+      page: searchParams.get("page") ?? "1",
+    }),
+    [searchParams],
+  );
+
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      const params = new URLSearchParams(searchParams.toString());
+
+      Object.entries(updates).forEach(([key, value]) => {
+        if (!value) params.delete(key);
+        else params.set(key, value);
+      });
+
+      router.push(`${pathname}?${params.toString()}`);
+    },
+    [pathname, router, searchParams],
+  );
+
+  const fetchDeals = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`/api/deals?${queryString}`);
+      if (!response.ok) throw new Error("Failed to fetch deals");
+      const json = (await response.json()) as DealListResponse;
+      setData(json);
+      setSelectedIds([]);
+    } catch (error) {
+      console.error(error);
+      setMessage("Failed to load deals.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [queryString]);
+
+  const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    void fetchDeals();
+  }, [fetchDeals, queryString]);
+
+  const toggleSort = (field: (typeof SORTABLE_DEAL_FIELDS)[number]) => {
+    const isCurrent = filters.sort === field;
+    const nextOrder = isCurrent && filters.order === "asc" ? "desc" : "asc";
+    updateParams({ sort: field, order: nextOrder, page: "1" });
+  };
+
+  const sortIndicator = (field: string) => {
+    if (filters.sort !== field) return "";
+    return filters.order === "asc" ? " ↑" : " ↓";
+  };
+
+  const openCreateModal = () => {
+    setEditingDeal(null);
+    setFormErrors({});
+    setModalMode("create");
+  };
+
+  const openEditModal = (deal: DealListItem) => {
+    setEditingDeal(deal);
+    setFormErrors({});
+    setModalMode("edit");
+  };
+
+  const closeModal = () => {
+    setModalMode(null);
+    setEditingDeal(null);
+    setFormErrors({});
+  };
+
+  const handleSubmit = async (form: DealInput) => {
+    setIsSubmitting(true);
+    setFormErrors({});
+    setMessage(null);
+
+    try {
+      const response = await fetch(
+        modalMode === "edit" && editingDeal
+          ? `/api/deals/${editingDeal.id}`
+          : "/api/deals",
+        {
+          method: modalMode === "edit" ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form),
+        },
+      );
+
+      const json = await response.json();
+
+      if (!response.ok) {
+        setFormErrors(json.errors ?? { general: json.error ?? "Save failed" });
+        return;
+      }
+
+      closeModal();
+      setMessage(
+        modalMode === "edit" ? "Deal updated successfully." : "Deal created successfully.",
+      );
+      await fetchDeals();
+    } catch (error) {
+      console.error(error);
+      setFormErrors({ general: "Unable to save deal." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (deal: DealListItem) => {
+    if (!window.confirm(`Delete deal for ${deal.companyName}?`)) return;
+
+    const response = await fetch(`/api/deals/${deal.id}`, { method: "DELETE" });
+    if (!response.ok) {
+      setMessage("Failed to delete deal.");
+      return;
+    }
+
+    setMessage("Deal deleted.");
+    await fetchDeals();
+  };
+
+  const handleInlineProgress = async (deal: DealListItem, progress: DealProgress) => {
+    const response = await fetch(`/api/deals/${deal.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ progress }),
+    });
+
+    const json = await response.json();
+    if (!response.ok) {
+      setMessage(json.error ?? "Failed to update progress.");
+      if (json.errors) openEditModal(deal);
+      return;
+    }
+
+    await fetchDeals();
+  };
+
+  const handleBulkProgress = async (progress: DealProgress) => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm(`Update progress for ${selectedIds.length} selected deal(s)?`)) {
+      return;
+    }
+
+    const response = await fetch("/api/deals", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: selectedIds, progress }),
+    });
+
+    if (!response.ok) {
+      setMessage("Bulk update failed.");
+      return;
+    }
+
+    setMessage("Selected deals updated.");
+    await fetchDeals();
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === data.data.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(data.data.map((deal) => deal.id));
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.filter((value) => value !== id)
+        : [...current, id],
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+            Deals
+          </h1>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+            Track pipeline progress, totals, and delivery timelines.
+          </p>
+        </div>
+        <Button onClick={openCreateModal}>+ New Deal</Button>
+      </div>
+
+      {message ? (
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-3 text-sm text-[var(--color-text-primary)] shadow-[var(--shadow-md)]">
+          {message}
+        </div>
+      ) : null}
+
+      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+        <div className="grid gap-3 md:grid-cols-4">
+          <Input
+            label="Search"
+            placeholder="Company, PIC, brand..."
+            value={filters.search}
+            onChange={(event) =>
+              updateParams({ search: event.target.value, page: "1" })
+            }
+          />
+          <Select
+            label="Progress"
+            value={filters.progress}
+            onChange={(event) =>
+              updateParams({ progress: event.target.value, page: "1" })
+            }
+            options={[
+              { value: "", label: "All progress" },
+              ...DEAL_PROGRESS_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+              })),
+            ]}
+          />
+          <Select
+            label="Status"
+            value={filters.status}
+            onChange={(event) =>
+              updateParams({ status: event.target.value, page: "1" })
+            }
+            options={[
+              { value: "", label: "All statuses" },
+              ...DEAL_STATUS_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+              })),
+            ]}
+          />
+          <div className="flex items-end gap-2">
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() =>
+                router.push(pathname)
+              }
+            >
+              Clear filters
+            </Button>
+          </div>
+        </div>
+
+        {selectedIds.length > 0 ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--color-border-subtle)] pt-4">
+            <span className="text-sm text-[var(--color-text-secondary)]">
+              {selectedIds.length} selected
+            </span>
+            {DEAL_PROGRESS_OPTIONS.slice(0, 4).map((option) => (
+              <Button
+                key={option.value}
+                size="sm"
+                variant="secondary"
+                onClick={() => handleBulkProgress(option.value)}
+              >
+                Mark {option.label}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-white shadow-[var(--shadow-md)]">
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
+              <tr>
+                <th className="px-4 py-3">
+                  <input
+                    aria-label="Select all deals"
+                    checked={
+                      data.data.length > 0 &&
+                      selectedIds.length === data.data.length
+                    }
+                    onChange={toggleSelectAll}
+                    type="checkbox"
+                  />
+                </th>
+                {[
+                  ["companyName", "Company"],
+                  ["pic", "PIC"],
+                  ["brand", "Brand"],
+                  ["progress", "Progress"],
+                  ["status", "Status"],
+                  ["dealTotal", "Deal Total"],
+                  ["deliveryEnd", "Delivery End"],
+                  ["nextActionDate", "Next Action"],
+                ].map(([field, label]) => (
+                  <th key={field} className="px-4 py-3">
+                    <button
+                      className="font-medium hover:text-[var(--color-text-primary)]"
+                      onClick={() =>
+                        toggleSort(field as (typeof SORTABLE_DEAL_FIELDS)[number])
+                      }
+                      type="button"
+                    >
+                      {label}
+                      {sortIndicator(field)}
+                    </button>
+                  </th>
+                ))}
+                <th className="px-4 py-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
+                <tr>
+                  <td
+                    className="px-4 py-8 text-center text-[var(--color-text-secondary)]"
+                    colSpan={10}
+                  >
+                    Loading deals...
+                  </td>
+                </tr>
+              ) : data.data.length === 0 ? (
+                <tr>
+                  <td className="px-4 py-10 text-center" colSpan={10}>
+                    <p className="text-base font-medium text-[var(--color-text-primary)]">
+                      No deals found
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                      Create your first deal or adjust your filters.
+                    </p>
+                    <Button className="mt-4" onClick={openCreateModal}>
+                      + New Deal
+                    </Button>
+                  </td>
+                </tr>
+              ) : (
+                data.data.map((deal) => (
+                  <tr
+                    key={deal.id}
+                    className="border-b border-[var(--color-border-subtle)] transition-colors hover:bg-[var(--color-bg-tertiary)]"
+                  >
+                    <td className="px-4 py-3">
+                      <input
+                        aria-label={`Select ${deal.companyName}`}
+                        checked={selectedIds.includes(deal.id)}
+                        onChange={() => toggleSelect(deal.id)}
+                        type="checkbox"
+                      />
+                    </td>
+                    <td className="px-4 py-3 font-medium text-[var(--color-text-primary)]">
+                      <button
+                        className="text-left hover:text-[var(--color-accent)]"
+                        onClick={() => openEditModal(deal)}
+                        type="button"
+                      >
+                        {deal.companyName}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                      {deal.pic}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                      {deal.brand || "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <StatusPill kind="progress" value={deal.progress} />
+                        <select
+                          aria-label={`Update progress for ${deal.companyName}`}
+                          className="rounded border border-[var(--color-border)] bg-white px-2 py-1 text-xs"
+                          value={deal.progress}
+                          onChange={(event) =>
+                            handleInlineProgress(
+                              deal,
+                              event.target.value as DealProgress,
+                            )
+                          }
+                        >
+                          {DEAL_PROGRESS_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusPill kind="status" value={deal.status} />
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium">
+                      {formatCurrency(deal.dealTotal, deal.currency)}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                      {formatDate(deal.deliveryEnd)}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                      {formatDate(deal.nextActionDate)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEditModal(deal)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDelete(deal)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">
+          <span>
+            Showing {(data.pagination.page - 1) * data.pagination.pageSize + 1}–
+            {Math.min(
+              data.pagination.page * data.pagination.pageSize,
+              data.pagination.total,
+            )}{" "}
+            of {data.pagination.total}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={data.pagination.page <= 1}
+              onClick={() =>
+                updateParams({
+                  page: String(Math.max(1, data.pagination.page - 1)),
+                })
+              }
+            >
+              Previous
+            </Button>
+            <span>
+              Page {data.pagination.page} of {data.pagination.totalPages}
+            </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={data.pagination.page >= data.pagination.totalPages}
+              onClick={() =>
+                updateParams({
+                  page: String(data.pagination.page + 1),
+                })
+              }
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <Modal
+        open={modalMode !== null}
+        title={modalMode === "edit" ? "Edit Deal" : "New Deal"}
+        onClose={closeModal}
+      >
+        {formErrors.general ? (
+          <p className="mb-4 text-sm text-[var(--color-danger)]">
+            {formErrors.general}
+          </p>
+        ) : null}
+        <DealForm
+          initial={editingDeal}
+          errors={formErrors}
+          isSubmitting={isSubmitting}
+          onCancel={closeModal}
+          onSubmit={handleSubmit}
+        />
+      </Modal>
+    </div>
+  );
+}

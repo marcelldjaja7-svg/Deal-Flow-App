@@ -21,73 +21,63 @@ async function main() {
 
   const dealCount = await prisma.deal.count();
 
-  if (dealCount === 0 && process.env.SEED_SAMPLE_DATA === "true") {
-    const deal = await prisma.deal.create({
-      data: {
+  if (dealCount === 0) {
+    const samples = [
+      {
         companyName: "Acme Corporation",
         pic: "John Smith",
-        contactTel: "+1 555-0100",
         contactEmail: "john.smith@acme.com",
         location: "New York, USA",
         inquiry: "RFQ for 500 units athletic apparel",
         brand: "Nike",
-        progress: "quoting",
-        status: "open",
-        currency: "USD",
-        tags: ["apparel", "priority"],
-        lineItems: {
-          create: [
-            {
-              brand: "Nike",
-              itemName: "Performance T-Shirt",
-              qty: 500,
-              unitPrice: 25,
-              amount: 12500,
-              taxPercent: 0,
-              totalAmount: 12500,
-              sortOrder: 0,
-            },
-          ],
-        },
-        supplierItems: {
-          create: [
-            {
-              supplierName: "Global Fabrics Ltd",
-              itemDescription: "Moisture-wicking fabric roll",
-              status: "waiting_quote",
-            },
-          ],
-        },
-        activities: {
-          create: [
-            {
-              actionType: "created",
-              actor: "system",
-            },
-          ],
-        },
-        stageHistory: {
-          create: [
-            {
-              stage: "inquiry",
-              enteredAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
-              exitedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-            },
-            {
-              stage: "quoting",
-              enteredAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-            },
-          ],
-        },
+        progress: "quoting" as const,
+        dealTotal: 12500,
       },
-    });
+      {
+        companyName: "Beta Industries",
+        pic: "Jane Doe",
+        contactEmail: "jane@betaind.com",
+        location: "Singapore",
+        inquiry: "Corporate uniform program",
+        brand: "Adidas",
+        progress: "negotiation" as const,
+        dealTotal: 45000,
+        deliveryEnd: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      },
+      {
+        companyName: "Gamma Retail",
+        pic: "Alex Lee",
+        contactEmail: "alex@gamma.com",
+        location: "Jakarta",
+        inquiry: "Seasonal footwear allocation",
+        brand: "Puma",
+        progress: "inquiry" as const,
+        dealTotal: 0,
+      },
+    ];
 
-    await prisma.deal.update({
-      where: { id: deal.id },
-      data: { dealTotal: 12500 },
-    });
-
-    console.log("Created sample deal:", deal.companyName);
+    for (const sample of samples) {
+      const deal = await prisma.deal.create({
+        data: {
+          companyName: sample.companyName,
+          pic: sample.pic,
+          contactEmail: sample.contactEmail,
+          location: sample.location,
+          inquiry: sample.inquiry,
+          brand: sample.brand,
+          progress: sample.progress,
+          status: "open",
+          dealTotal: sample.dealTotal,
+          deliveryEnd: sample.deliveryEnd,
+          currency: "USD",
+          activities: { create: [{ actionType: "created", actor: "system" }] },
+          stageHistory: {
+            create: [{ stage: sample.progress, enteredAt: new Date() }],
+          },
+        },
+      });
+      console.log("Created sample deal:", deal.companyName);
+    }
   }
 }
 

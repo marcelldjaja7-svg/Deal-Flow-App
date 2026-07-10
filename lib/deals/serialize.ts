@@ -1,6 +1,16 @@
-import type { Deal } from "@prisma/client";
+import type {
+  Deal,
+  DealActivity,
+  DealLineItem,
+  SupplierPipelineItem,
+} from "@prisma/client";
 
-import type { DealListItem } from "./types";
+import type {
+  ActivityDto,
+  DealListItem,
+  LineItemDto,
+  SupplierItemDto,
+} from "./types";
 
 function parseTags(tags: Deal["tags"]): string[] {
   if (!tags) return [];
@@ -41,5 +51,60 @@ export function serializeDeal(deal: Deal): DealListItem {
     isBacklogged: deal.isBacklogged,
     createdAt: deal.createdAt.toISOString(),
     updatedAt: deal.updatedAt.toISOString(),
+  };
+}
+
+export function serializeLineItem(item: DealLineItem): LineItemDto {
+  return {
+    id: item.id,
+    dealId: item.dealId,
+    brand: item.brand,
+    itemName: item.itemName,
+    qty: Number(item.qty),
+    unitPrice: Number(item.unitPrice),
+    amount: Number(item.amount),
+    taxPercent: Number(item.taxPercent),
+    totalAmount: Number(item.totalAmount),
+    currency: item.currency,
+    sortOrder: item.sortOrder,
+    notes: item.notes,
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+  };
+}
+
+export function serializeSupplierItem(
+  item: SupplierPipelineItem,
+): SupplierItemDto {
+  return {
+    id: item.id,
+    dealId: item.dealId,
+    supplierName: item.supplierName,
+    itemDescription: item.itemDescription,
+    status: item.status,
+    poNumber: item.poNumber,
+    quoteReceivedDate: toIsoDate(item.quoteReceivedDate),
+    poIssuedDate: toIsoDate(item.poIssuedDate),
+    expectedDeliveryDate: toIsoDate(item.expectedDeliveryDate),
+    actualDeliveryDate: toIsoDate(item.actualDeliveryDate),
+    qty: item.qty !== null ? Number(item.qty) : null,
+    amount: item.amount !== null ? Number(item.amount) : null,
+    currency: item.currency,
+    notes: item.notes,
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+  };
+}
+
+export function serializeActivity(activity: DealActivity): ActivityDto {
+  return {
+    id: activity.id,
+    dealId: activity.dealId,
+    actionType: activity.actionType,
+    fieldName: activity.fieldName,
+    oldValue: activity.oldValue,
+    newValue: activity.newValue,
+    actor: activity.actor,
+    createdAt: activity.createdAt.toISOString(),
   };
 }

@@ -1,12 +1,32 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Sidebar } from "./sidebar";
 
+const ROUTE_META: { match: (path: string) => boolean; section?: string; label: string }[] = [
+  { match: (p) => p === "/", label: "Dashboard" },
+  { match: (p) => p.startsWith("/deals"), label: "Deals" },
+  { match: (p) => p.startsWith("/analytics"), label: "Analytics" },
+  { match: (p) => p.startsWith("/customers"), section: "Master Data", label: "Customers" },
+  { match: (p) => p.startsWith("/supplier-directory"), section: "Master Data", label: "Suppliers" },
+  { match: (p) => p.startsWith("/products"), section: "Master Data", label: "Products" },
+  { match: (p) => p.startsWith("/suppliers"), section: "Operations", label: "Supplier Pipeline" },
+  { match: (p) => p.startsWith("/backlog"), section: "Operations", label: "Backlog" },
+  { match: (p) => p.startsWith("/deliveries"), section: "Operations", label: "Deliveries" },
+  { match: (p) => p.startsWith("/settings"), label: "Settings" },
+];
+
+function useCurrentPage() {
+  const pathname = usePathname();
+  return ROUTE_META.find((route) => route.match(pathname));
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const currentPage = useCurrentPage();
 
   useEffect(() => {
     if (localStorage.getItem("sidebar-collapsed") === "true") {
@@ -82,14 +102,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <path d="M9 4v16" strokeLinecap="round" />
             </svg>
           </button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-medium text-[var(--color-text-primary)] md:hidden">
-              Deal Flow
-            </p>
-            <p className="hidden text-[13px] text-[var(--color-text-secondary)] md:block">
-              Sales pipeline · procurement · delivery intelligence
-            </p>
-          </div>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px]">
+            {currentPage?.section ? (
+              <>
+                <span className="hidden text-[var(--color-text-tertiary)] sm:inline">
+                  {currentPage.section}
+                </span>
+                <span className="hidden text-[var(--color-text-tertiary)] sm:inline" aria-hidden>
+                  /
+                </span>
+              </>
+            ) : null}
+            <span className="truncate font-medium text-[var(--color-text-primary)]">
+              {currentPage?.label ?? "Deal Flow"}
+            </span>
+          </nav>
         </header>
         <main className="flex-1 overflow-x-hidden bg-[var(--color-bg-canvas)] p-4 md:p-8 md:pt-6">
           {children}

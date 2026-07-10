@@ -1,0 +1,326 @@
+// ERP Sales & Deals Tracker — MVP schema
+// See docs/DATA_MODEL.md for field definitions and validation rules.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum DealProgress {
+  inquiry
+  quoting
+  negotiation
+  order_received
+  won
+  in_delivery
+  completed
+  lost
+}
+
+enum DealStatus {
+  open
+  won
+  lost
+}
+
+enum LostReason {
+  price
+  competitor
+  timing
+  no_budget
+  no_response
+  scope_change
+  other
+}
+
+enum SupplierStatus {
+  waiting_quote
+  po_issued
+  on_delivery
+  delivered
+}
+
+enum BacklogReason {
+  waiting_quote
+  internal_approval
+  supplier_delay
+  customer_hold
+  budget_pending
+  other
+}
+
+enum BacklogPriority {
+  low
+  medium
+  high
+  critical
+}
+
+enum ActivityActionType {
+  created
+  updated
+  status_change
+  note_added
+}
+
+enum SyncDirection {
+  import
+  export
+  sync_to_excel
+  sync_from_excel
+}
+
+enum SyncStatus {
+  pending
+  success
+  failed
+  partial
+}
+
+enum SummaryDepth {
+  brief
+  standard
+  detailed
+}
+
+enum ExcelProvider {
+  microsoft
+  google
+}
+
+enum NotificationType {
+  daily_summary
+  delivery_alert
+  test
+}
+
+enum NotificationChannel {
+  email
+  whatsapp
+}
+
+enum NotificationDeliveryStatus {
+  success
+  failed
+}
+
+// ---------------------------------------------------------------------------
+// Core entities (MVP)
+// ---------------------------------------------------------------------------
+
+model Deal {
+  id              String       @id @default(uuid())
+  companyName     String       @map("company_name")
+  pic             String
+  contactTel      String?      @map("contact_tel")
+  contactEmail    String?      @map("contact_email")
+  location        String?
+  inquiry         String?
+  brand           String?
+  progress        DealProgress @default(inquiry)
+  status          DealStatus   @default(open)
+  wonDate         DateTime?    @map("won_date")
+  lostReason      LostReason?  @map("lost_reason")
+  deliveryStart   DateTime?    @map("delivery_start")
+  deliveryEnd     DateTime?    @map("delivery_end")
+  deliveryNotes   String?      @map("delivery_notes")
+  dealTotal       Decimal      @default(0) @map("deal_total")
+  currency        String       @default("USD")
+  nextActionDate  DateTime?    @map("next_action_date")
+  nextActionNote  String?      @map("next_action_note")
+  tags            Json?
+  notes           String?
+  isBacklogged    Boolean      @default(false) @map("is_backlogged")
+  excelRowId      String?      @map("excel_row_id")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  lineItems         DealLineItem[]
+  supplierItems     SupplierPipelineItem[]
+  backlogItem       BacklogItem?
+  activities        DealActivity[]
+  stageHistory      StageHistory[]
+
+  @@index([companyName])
+  @@index([progress])
+  @@index([status])
+  @@index([deliveryEnd])
+  @@index([isBacklogged])
+  @@index([excelRowId])
+  @@map("deals")
+}
+
+model DealLineItem {
+  id          String   @id @default(uuid())
+  dealId      String   @map("deal_id")
+  brand       String
+  itemName    String   @map("item_name")
+  qty         Decimal
+  unitPrice   Decimal  @map("unit_price")
+  amount      Decimal  @default(0)
+  taxPercent  Decimal  @default(0) @map("tax_percent")
+  totalAmount Decimal  @default(0) @map("total_amount")
+  currency    String?
+  sortOrder   Int      @default(0) @map("sort_order")
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId])
+  @@map("deal_line_items")
+}
+
+model SupplierPipelineItem {
+  id                    String         @id @default(uuid())
+  dealId                String?        @map("deal_id")
+  supplierName          String         @map("supplier_name")
+  itemDescription       String         @map("item_description")
+  status                SupplierStatus @default(waiting_quote)
+  poNumber              String?        @map("po_number")
+  quoteReceivedDate     DateTime?      @map("quote_received_date")
+  poIssuedDate          DateTime?      @map("po_issued_date")
+  expectedDeliveryDate  DateTime?      @map("expected_delivery_date")
+  actualDeliveryDate    DateTime?      @map("actual_delivery_date")
+  qty                   Decimal?
+  amount                Decimal?
+  currency              String?
+  notes                 String?
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
+
+  deal Deal? @relation(fields: [dealId], references: [id], onDelete: SetNull)
+
+  @@index([dealId])
+  @@index([status])
+  @@index([supplierName])
+  @@map("supplier_pipeline_items")
+}
+
+model BacklogItem {
+  id            String          @id @default(uuid())
+  dealId        String          @unique @map("deal_id")
+  reason        BacklogReason
+  priority      BacklogPriority @default(medium)
+  notes         String?
+  followUpDate  DateTime?       @map("follow_up_date")
+  owner         String?
+  createdAt     DateTime        @default(now()) @map("created_at")
+  resolvedAt    DateTime?       @map("resolved_at")
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([priority])
+  @@index([followUpDate])
+  @@map("backlog_items")
+}
+
+model DealActivity {
+  id         String             @id @default(uuid())
+  dealId     String             @map("deal_id")
+  actionType ActivityActionType @map("action_type")
+  fieldName  String?            @map("field_name")
+  oldValue   String?            @map("old_value")
+  newValue   String?            @map("new_value")
+  actor      String             @default("system")
+  createdAt  DateTime           @default(now()) @map("created_at")
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId])
+  @@index([createdAt])
+  @@map("deal_activities")
+}
+
+model StageHistory {
+  id        String       @id @default(uuid())
+  dealId    String       @map("deal_id")
+  stage     DealProgress
+  enteredAt DateTime     @map("entered_at")
+  exitedAt  DateTime?    @map("exited_at")
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId])
+  @@map("stage_history")
+}
+
+// ---------------------------------------------------------------------------
+// Integration & settings (MVP tables, v1.1+ features)
+// ---------------------------------------------------------------------------
+
+model SyncLog {
+  id             String        @id @default(uuid())
+  direction      SyncDirection
+  status         SyncStatus
+  rowsAffected   Int           @default(0) @map("rows_affected")
+  conflictsCount Int           @default(0) @map("conflicts_count")
+  errorMessage   String?       @map("error_message")
+  startedAt      DateTime      @default(now()) @map("started_at")
+  completedAt    DateTime?     @map("completed_at")
+
+  @@map("sync_logs")
+}
+
+model NotificationSettings {
+  id                         String       @id @default(uuid())
+  emailEnabled               Boolean      @default(true) @map("email_enabled")
+  emailRecipients            String?      @map("email_recipients")
+  whatsappEnabled            Boolean      @default(false) @map("whatsapp_enabled")
+  whatsappNumber             String?      @map("whatsapp_number")
+  summaryTime                String       @default("08:00") @map("summary_time")
+  timezone                   String       @default("UTC")
+  summaryDepth               SummaryDepth @default(standard) @map("summary_depth")
+  supplierStuckThresholdDays Int          @default(7) @map("supplier_stuck_threshold_days")
+  updatedAt                  DateTime     @updatedAt @map("updated_at")
+
+  @@map("notification_settings")
+}
+
+model ExcelConnection {
+  id                    String        @id @default(uuid())
+  provider              ExcelProvider
+  workbookUrl           String?       @map("workbook_url")
+  worksheetName         String        @default("Sheet1") @map("worksheet_name")
+  columnMapping         Json?         @map("column_mapping")
+  accessTokenEncrypted  String?       @map("access_token_encrypted")
+  refreshTokenEncrypted String?       @map("refresh_token_encrypted")
+  tokenExpiresAt        DateTime?     @map("token_expires_at")
+  lastSyncAt            DateTime?     @map("last_sync_at")
+  createdAt             DateTime      @default(now()) @map("created_at")
+
+  @@map("excel_connections")
+}
+
+model SavedView {
+  id         String   @id @default(uuid())
+  name       String
+  entityType String   @map("entity_type")
+  filters    Json
+  sort       Json
+  columns    Json
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("saved_views")
+}
+
+model NotificationLog {
+  id           String                     @id @default(uuid())
+  type         NotificationType
+  date         DateTime
+  channel      NotificationChannel?
+  status       NotificationDeliveryStatus
+  errorMessage String?                    @map("error_message")
+  createdAt    DateTime                   @default(now()) @map("created_at")
+
+  @@index([type, date])
+  @@map("notification_logs")
+}

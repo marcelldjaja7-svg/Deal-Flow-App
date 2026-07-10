@@ -205,6 +205,24 @@ model SupplierPipelineItem {
   @@map("supplier_pipeline_items")
 }
 
+model SupplierMaster {
+  id           String         @id @default(uuid())
+  companyName  String         @map("company_name")
+  pic          String?
+  contactTel   String?        @map("contact_tel")
+  contactEmail String?        @map("contact_email")
+  location     String?
+  inquiry      String?
+  brand        String?
+  progress     SupplierStatus @default(waiting_quote)
+  notes        String?
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  @@index([companyName])
+  @@map("supplier_masters")
+}
+
 model BacklogItem {
   id            String          @id @default(uuid())
   dealId        String          @unique @map("deal_id")

@@ -15,16 +15,46 @@ type NavBadges = {
 type NavItem = {
   href: string;
   label: string;
-  icon: "dashboard" | "deals" | "suppliers" | "backlog" | "deliveries" | "settings";
+  icon:
+    | "dashboard"
+    | "deals"
+    | "customers"
+    | "supplier-directory"
+    | "suppliers"
+    | "backlog"
+    | "deliveries"
+    | "settings";
   badgeKey?: keyof NavBadges;
 };
 
-const mainNavItems: NavItem[] = [
+const operationsNav: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
   { href: "/deals", label: "Deals", icon: "deals" },
-  { href: "/suppliers", label: "Suppliers", icon: "suppliers", badgeKey: "suppliers" },
+];
+
+const masterDataNav: NavItem[] = [
+  { href: "/customers", label: "Customers", icon: "customers" },
+  {
+    href: "/supplier-directory",
+    label: "Suppliers",
+    icon: "supplier-directory",
+  },
+];
+
+const pipelineNav: NavItem[] = [
+  {
+    href: "/suppliers",
+    label: "Supplier Pipeline",
+    icon: "suppliers",
+    badgeKey: "suppliers",
+  },
   { href: "/backlog", label: "Backlog", icon: "backlog", badgeKey: "backlog" },
-  { href: "/deliveries", label: "Deliveries", icon: "deliveries", badgeKey: "deliveries" },
+  {
+    href: "/deliveries",
+    label: "Deliveries",
+    icon: "deliveries",
+    badgeKey: "deliveries",
+  },
 ];
 
 const settingsNavItem: NavItem = {
@@ -76,6 +106,36 @@ function NavLink({
   );
 }
 
+function NavSection({
+  title,
+  items,
+  badges,
+  isActive,
+}: {
+  title?: string;
+  items: NavItem[];
+  badges: NavBadges | null;
+  isActive: (href: string) => boolean;
+}) {
+  return (
+    <div className="space-y-0.5">
+      {title ? (
+        <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-tertiary)]">
+          {title}
+        </p>
+      ) : null}
+      {items.map((item) => (
+        <NavLink
+          key={item.href}
+          item={item}
+          isActive={isActive(item.href)}
+          badgeCount={item.badgeKey && badges ? badges[item.badgeKey] : 0}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function Sidebar() {
   const pathname = usePathname();
   const [badges, setBadges] = useState<NavBadges | null>(null);
@@ -116,19 +176,20 @@ export function Sidebar() {
         </p>
       </div>
 
-      <nav className="flex flex-1 flex-col px-2">
-        <div className="space-y-0.5">
-          {mainNavItems.map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              isActive={isActive(item.href)}
-              badgeCount={
-                item.badgeKey && badges ? badges[item.badgeKey] : 0
-              }
-            />
-          ))}
-        </div>
+      <nav className="flex flex-1 flex-col overflow-y-auto px-2">
+        <NavSection items={operationsNav} badges={badges} isActive={isActive} />
+        <NavSection
+          title="Master Data"
+          items={masterDataNav}
+          badges={badges}
+          isActive={isActive}
+        />
+        <NavSection
+          title="Operations"
+          items={pipelineNav}
+          badges={badges}
+          isActive={isActive}
+        />
 
         <div className="mt-auto border-t border-[var(--color-border-subtle)] pt-2 pb-3">
           <NavLink

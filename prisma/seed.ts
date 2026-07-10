@@ -216,6 +216,47 @@ async function main() {
     });
     console.log("Created sample deal:", zeta.companyName);
   }
+
+  const supplierMasterCount = await prisma.supplierMaster.count();
+  if (supplierMasterCount === 0) {
+    const suppliers = [
+      {
+        companyName: "Global Textiles Co.",
+        pic: "Lisa Wong",
+        contactTel: "+1 212 555 0101",
+        contactEmail: "lisa@globaltextiles.com",
+        location: "Guangzhou, China",
+        inquiry: "Athletic apparel sourcing",
+        brand: "Nike",
+        progress: "waiting_quote" as const,
+      },
+      {
+        companyName: "Pacific Uniforms",
+        pic: "Ken Tan",
+        contactTel: "+65 6123 4567",
+        contactEmail: "ken@pacificuniforms.sg",
+        location: "Singapore",
+        inquiry: "Corporate uniform production",
+        brand: "Adidas",
+        progress: "po_issued" as const,
+      },
+      {
+        companyName: "Elite Gear Ltd",
+        pic: "Sarah Mills",
+        contactTel: "+44 20 7946 0958",
+        contactEmail: "sarah@elitegear.co.uk",
+        location: "Manchester, UK",
+        inquiry: "Team kit manufacturing",
+        brand: "Under Armour",
+        progress: "on_delivery" as const,
+      },
+    ];
+
+    for (const supplier of suppliers) {
+      await prisma.supplierMaster.create({ data: supplier });
+      console.log("Created supplier master:", supplier.companyName);
+    }
+  }
 }
 
 main()

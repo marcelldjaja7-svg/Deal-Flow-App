@@ -1,5 +1,13 @@
 type NavIconProps = {
-  name: "dashboard" | "deals" | "suppliers" | "backlog" | "deliveries" | "settings";
+  name:
+    | "dashboard"
+    | "deals"
+    | "customers"
+    | "supplier-directory"
+    | "suppliers"
+    | "backlog"
+    | "deliveries"
+    | "settings";
   className?: string;
 };
 
@@ -31,6 +39,22 @@ export function NavIcon({ name, className = "h-[18px] w-[18px]" }: NavIconProps)
           <path d="M4 7h16v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7z" />
           <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
           <path d="M9 12h6" />
+        </svg>
+      );
+    case "customers":
+      return (
+        <svg viewBox="0 0 24 24" {...props}>
+          <circle cx="9" cy="8" r="3" />
+          <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+          <path d="M16 8h5" />
+          <path d="M18.5 5.5v5" />
+        </svg>
+      );
+    case "supplier-directory":
+      return (
+        <svg viewBox="0 0 24 24" {...props}>
+          <path d="M4 20V10l8-5 8 5v10" />
+          <path d="M9 20v-6h6v6" />
         </svg>
       );
     case "suppliers":

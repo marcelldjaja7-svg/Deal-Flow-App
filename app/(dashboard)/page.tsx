@@ -5,6 +5,7 @@ import {
   MonthBar,
   StatBar,
 } from "@/components/dashboard/dashboard-panels";
+import { EmailReportButton } from "@/components/dashboard/email-report-button";
 import { KpiCard } from "@/components/shared/kpi-card";
 import { StatusPill } from "@/components/shared/status-pill";
 import {
@@ -48,16 +49,19 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm font-medium text-[var(--color-text-secondary)]">
-          ERP Sales & Deals Tracker
-        </p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-          Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Pipeline health, delivery risk, and items needing your attention.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-[var(--color-text-secondary)]">
+            ERP Sales & Deals Tracker
+          </p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+            Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+            Pipeline health, delivery risk, and items needing your attention.
+          </p>
+        </div>
+        <EmailReportButton />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

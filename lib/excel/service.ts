@@ -9,6 +9,7 @@ const DEFAULT_COLUMN_MAP: Record<string, string> = {
   "Contact Tel": "contactTel",
   "Contact Email": "contactEmail",
   Location: "location",
+  "Project Location": "location",
   Inquiry: "inquiry",
   Brand: "brand",
   Progress: "progress",
@@ -32,6 +33,14 @@ const PROGRESS_MAP: Record<string, string> = {
   lost: "lost",
   cancelled: "lost",
 };
+
+function getRowValue(row: Record<string, string>, keys: string[]) {
+  for (const key of keys) {
+    const value = row[key]?.trim();
+    if (value) return value;
+  }
+  return "";
+}
 
 function mapProgress(value: string) {
   return PROGRESS_MAP[value.toLowerCase().trim()] ?? "inquiry";
@@ -59,11 +68,11 @@ export async function importDealsFromBuffer(buffer: Buffer) {
     const data = {
       companyName,
       pic,
-      contactTel: row["Contact Tel"]?.trim() || null,
-      contactEmail: row["Contact Email"]?.trim() || null,
-      location: row["Location"]?.trim() || null,
-      inquiry: row["Inquiry"]?.trim() || null,
-      brand: row["Brand"]?.trim() || null,
+      contactTel: getRowValue(row, ["Contact Tel"]) || null,
+      contactEmail: getRowValue(row, ["Contact Email"]) || null,
+      location: getRowValue(row, ["Project Location", "Location"]) || null,
+      inquiry: getRowValue(row, ["Inquiry"]) || null,
+      brand: getRowValue(row, ["Brand"]) || null,
       progress: mapProgress(row["Progress"] ?? "inquiry") as "inquiry",
       excelRowId: `row-${i + 2}`,
     };
@@ -115,7 +124,7 @@ export async function exportDealsToBuffer() {
     PIC: deal.pic,
     "Contact Tel": deal.contactTel ?? "",
     "Contact Email": deal.contactEmail ?? "",
-    Location: deal.location ?? "",
+    "Project Location": deal.location ?? "",
     Inquiry: deal.inquiry ?? "",
     Brand: deal.brand ?? "",
     Progress: deal.progress,

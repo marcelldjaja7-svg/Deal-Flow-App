@@ -94,6 +94,22 @@ export const BACKLOG_REASON_OPTIONS = (
   Object.entries(BACKLOG_REASON_LABELS) as [BacklogReason, string][]
 ).map(([value, label]) => ({ value, label }));
 
+/** Excel-aligned column labels for customer/deal master data views */
+export const EXCEL_DEAL_COLUMN_LABELS = {
+  companyName: "Company Name",
+  pic: "PIC",
+  contactTel: "Contact Tel",
+  contactEmail: "Contact Email",
+  location: "Project Location",
+  inquiry: "Inquiry",
+  brand: "Brand",
+  progress: "Progress",
+} as const;
+
+export const EXCEL_DEAL_COLUMNS = Object.entries(EXCEL_DEAL_COLUMN_LABELS).map(
+  ([key, label]) => ({ key, label }),
+);
+
 export const BACKLOG_PRIORITY_OPTIONS: { value: BacklogPriority; label: string }[] = [
   { value: "critical", label: "Critical" },
   { value: "high", label: "High" },

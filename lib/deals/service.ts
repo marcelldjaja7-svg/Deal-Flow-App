@@ -97,6 +97,7 @@ function buildDealData(input: DealInput): Prisma.DealUncheckedCreateInput {
     nextActionNote: input.nextActionNote,
     tags: input.tags ?? [],
     notes: input.notes,
+    ...(input.dealTotal !== undefined ? { dealTotal: input.dealTotal } : {}),
   };
 }
 
@@ -138,7 +139,16 @@ export async function listDeals(query: DealListQuery): Promise<DealListResponse>
       take: pageSize,
       include: {
         lineItems: {
-          select: { qty: true, amount: true, totalAmount: true },
+          orderBy: { sortOrder: "asc" },
+          select: {
+            id: true,
+            brand: true,
+            itemName: true,
+            qty: true,
+            amount: true,
+            totalAmount: true,
+            unitPrice: true,
+          },
         },
         supplierItems: {
           select: { poNumber: true },
@@ -235,6 +245,8 @@ export async function updateDeal(id: string, input: Partial<DealInput>) {
       input.deliveryNotes !== undefined ? input.deliveryNotes : existing.deliveryNotes,
     poNumber:
       input.poNumber !== undefined ? input.poNumber : existing.poNumber,
+    dealTotal:
+      input.dealTotal !== undefined ? input.dealTotal : Number(existing.dealTotal),
     currency: input.currency ?? existing.currency,
     nextActionDate:
       input.nextActionDate !== undefined

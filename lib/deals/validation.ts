@@ -83,6 +83,13 @@ export function validateDealInput(
     errors.contactEmail = "Invalid email format";
   }
 
+  if (
+    input.dealTotal !== undefined &&
+    (Number.isNaN(Number(input.dealTotal)) || Number(input.dealTotal) < 0)
+  ) {
+    errors.dealTotal = "Deal total must be zero or positive";
+  }
+
   if (status === "lost" && !input.lostReason) {
     errors.lostReason = "Lost reason is required";
   }
@@ -122,6 +129,8 @@ export function validateDealInput(
       deliveryStart: deliveryStart?.toISOString() ?? null,
       deliveryEnd: deliveryEnd?.toISOString() ?? null,
       deliveryNotes: input.deliveryNotes?.trim() || null,
+      poNumber: input.poNumber?.trim() || null,
+      dealTotal: input.dealTotal,
       currency: input.currency?.trim() || "USD",
       nextActionDate: nextActionDate?.toISOString() ?? null,
       nextActionNote: input.nextActionNote?.trim() || null,

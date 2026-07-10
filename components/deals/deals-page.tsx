@@ -6,21 +6,20 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { DealDetailPanel } from "@/components/deals/deal-detail-panel";
 import { DealsKanban } from "@/components/deals/deals-kanban";
+import { DealsTable } from "@/components/deals/deals-table";
 import { DealForm } from "@/components/deals/deal-form";
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
 import { Modal } from "@/components/shared/modal";
+import { PageHeader } from "@/components/shared/page-header";
 import { Select } from "@/components/shared/select";
 import { ShortcutHelpModal } from "@/components/shared/shortcut-help-modal";
-import { StatusPill } from "@/components/shared/status-pill";
 import {
   DEAL_PROGRESS_OPTIONS,
   DEAL_STATUS_OPTIONS,
-  EXCEL_DEAL_COLUMN_LABELS,
   SORTABLE_DEAL_FIELDS,
 } from "@/lib/deals/constants";
 import type { DealInput, DealListItem, DealListResponse } from "@/lib/deals/types";
-import { formatCurrency } from "@/lib/format";
 
 type DealsPageProps = {
   initialData: DealListResponse;
@@ -340,52 +339,49 @@ export function DealsPage({ initialData }: DealsPageProps) {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-            Deals
-          </h1>
-          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Track pipeline progress, totals, and delivery timelines.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-[var(--color-border-subtle)] bg-white p-1">
-            <button
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                !isKanban
-                  ? "bg-[var(--color-accent)] text-white"
-                  : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-              }`}
-              onClick={() => updateParams({ view: "table" })}
-              type="button"
-            >
-              Table
-            </button>
-            <button
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                isKanban
-                  ? "bg-[var(--color-accent)] text-white"
-                  : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-              }`}
-              onClick={() => updateParams({ view: "kanban" })}
-              type="button"
-            >
-              Kanban
-            </button>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Pipeline"
+        title="Deals"
+        description="Track pipeline progress, totals, and delivery timelines."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-primary)] p-1 shadow-sm">
+              <button
+                className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-[13px] font-medium transition-all ${
+                  !isKanban
+                    ? "bg-[var(--color-accent)] text-white shadow-sm"
+                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                }`}
+                onClick={() => updateParams({ view: "table" })}
+                type="button"
+              >
+                Table
+              </button>
+              <button
+                className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-[13px] font-medium transition-all ${
+                  isKanban
+                    ? "bg-[var(--color-accent)] text-white shadow-sm"
+                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                }`}
+                onClick={() => updateParams({ view: "kanban" })}
+                type="button"
+              >
+                Kanban
+              </button>
+            </div>
+            <Button onClick={openCreateModal}>+ New Deal</Button>
           </div>
-          <Button onClick={openCreateModal}>+ New Deal</Button>
-        </div>
-      </div>
+        }
+      />
 
       {message ? (
-        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-3 text-sm text-[var(--color-text-primary)] shadow-[var(--shadow-md)]">
+        <div className="surface-flat px-4 py-3 text-[13px] text-[var(--color-text-primary)]">
           {message}
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+      <div className="surface p-4">
         {savedViews.length > 0 ? (
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-[var(--color-text-tertiary)]">
@@ -496,7 +492,7 @@ export function DealsPage({ initialData }: DealsPageProps) {
         ) : null}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-white shadow-[var(--shadow-md)]">
+      <div className="surface overflow-hidden">
         {isKanban ? (
           <div className="p-4">
             {isLoading ? (
@@ -525,178 +521,20 @@ export function DealsPage({ initialData }: DealsPageProps) {
           </div>
         ) : (
           <>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
-              <tr>
-                <th className="px-4 py-3">
-                  <input
-                    aria-label="Select all deals"
-                    checked={
-                      data.data.length > 0 &&
-                      selectedIds.length === data.data.length
-                    }
-                    onChange={toggleSelectAll}
-                    type="checkbox"
-                  />
-                </th>
-                {[
-                  ["companyName", EXCEL_DEAL_COLUMN_LABELS.companyName],
-                  ["pic", EXCEL_DEAL_COLUMN_LABELS.pic],
-                  ["contactTel", EXCEL_DEAL_COLUMN_LABELS.contactTel],
-                  ["contactEmail", EXCEL_DEAL_COLUMN_LABELS.contactEmail],
-                  ["location", EXCEL_DEAL_COLUMN_LABELS.location],
-                  ["inquiry", EXCEL_DEAL_COLUMN_LABELS.inquiry],
-                  ["brand", EXCEL_DEAL_COLUMN_LABELS.brand],
-                  ["qty", EXCEL_DEAL_COLUMN_LABELS.qty],
-                  ["amount", EXCEL_DEAL_COLUMN_LABELS.amount],
-                  ["totalAmount", EXCEL_DEAL_COLUMN_LABELS.totalAmount],
-                  ["status", EXCEL_DEAL_COLUMN_LABELS.status],
-                  ["poNumber", EXCEL_DEAL_COLUMN_LABELS.poNumber],
-                  ["deliveryStatus", EXCEL_DEAL_COLUMN_LABELS.deliveryStatus],
-                ].map(([field, label]) => (
-                  <th key={field} className="px-4 py-3 whitespace-nowrap">
-                    {["qty", "amount", "totalAmount", "contactTel", "contactEmail", "location", "inquiry", "poNumber", "deliveryStatus"].includes(field) ? (
-                      <span className="font-medium">{label}</span>
-                    ) : (
-                      <button
-                        className="font-medium hover:text-[var(--color-text-primary)]"
-                        onClick={() =>
-                          toggleSort(field as (typeof SORTABLE_DEAL_FIELDS)[number])
-                        }
-                        type="button"
-                      >
-                        {label}
-                        {sortIndicator(field)}
-                      </button>
-                    )}
-                  </th>
-                ))}
-                <th className="px-4 py-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td
-                    className="px-4 py-8 text-center text-[var(--color-text-secondary)]"
-                    colSpan={15}
-                  >
-                    Loading deals...
-                  </td>
-                </tr>
-              ) : data.data.length === 0 ? (
-                <tr>
-                  <td className="px-4 py-10 text-center" colSpan={15}>
-                    <p className="text-base font-medium text-[var(--color-text-primary)]">
-                      No deals found
-                    </p>
-                    <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                      Create your first deal or adjust your filters.
-                    </p>
-                    <Button className="mt-4" onClick={openCreateModal}>
-                      + New Deal
-                    </Button>
-                  </td>
-                </tr>
-              ) : (
-                data.data.map((deal) => (
-                  <tr
-                    key={deal.id}
-                    className="border-b border-[var(--color-border-subtle)] transition-colors hover:bg-[var(--color-bg-tertiary)]"
-                  >
-                    <td className="px-4 py-3">
-                      <input
-                        aria-label={`Select ${deal.companyName}`}
-                        checked={selectedIds.includes(deal.id)}
-                        onChange={() => toggleSelect(deal.id)}
-                        type="checkbox"
-                      />
-                    </td>
-                    <td className="px-4 py-3 font-medium text-[var(--color-text-primary)]">
-                      <button
-                        className="text-left hover:text-[var(--color-accent)]"
-                        onClick={() => openDetailPanel(deal)}
-                        type="button"
-                      >
-                        {deal.companyName}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {deal.pic}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {deal.contactTel ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {deal.contactEmail ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {deal.location ?? "—"}
-                    </td>
-                    <td className="max-w-xs truncate px-4 py-3 text-[var(--color-text-secondary)]">
-                      {deal.inquiry ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {deal.brand || "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right">{deal.qty}</td>
-                    <td className="px-4 py-3 text-right">
-                      {formatCurrency(deal.amount, deal.currency)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium">
-                      {formatCurrency(deal.totalAmount, deal.currency)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusPill kind="status" value={deal.status} />
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {deal.poNumber ?? "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={
-                          deal.deliveryStatus === "Overdue"
-                            ? "text-[var(--color-danger)]"
-                            : deal.deliveryStatus === "In Delivery"
-                              ? "text-[var(--color-warning)]"
-                              : "text-[var(--color-text-secondary)]"
-                        }
-                      >
-                        {deal.deliveryStatus}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openDetailPanel(deal)}
-                        >
-                          View
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openEditModal(deal)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDelete(deal)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DealsTable
+          deals={data.data}
+          isLoading={isLoading}
+          selectedIds={selectedIds}
+          sortField={filters.sort}
+          onDelete={handleDelete}
+          onOpenCreate={openCreateModal}
+          onOpenDetail={openDetailPanel}
+          onEdit={openEditModal}
+          onSort={toggleSort}
+          onToggleSelect={toggleSelect}
+          onToggleSelectAll={toggleSelectAll}
+          sortIndicator={sortIndicator}
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">
           <span>
@@ -767,6 +605,7 @@ export function DealsPage({ initialData }: DealsPageProps) {
           isSubmitting={isSubmitting}
           onCancel={closeModal}
           onSubmit={handleSubmit}
+          onPricingChanged={fetchDeals}
         />
       </Modal>
 

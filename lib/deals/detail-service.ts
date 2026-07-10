@@ -1,5 +1,7 @@
 import { calculateDealTotal, calculateLineItemTotals } from "@/lib/deal-calculations";
+import { findOrCreateProduct } from "@/lib/products/service";
 import prisma from "@/lib/prisma";
+import { findOrCreateSupplier } from "@/lib/supplier-masters/service";
 
 import {
   serializeActivity,
@@ -75,12 +77,20 @@ export async function createLineItem(dealId: string, input: LineItemInput) {
     input.taxPercent ?? 0,
   );
 
+  const productId = await findOrCreateProduct({
+    name: input.itemName,
+    brand: input.brand,
+    unitPrice: input.unitPrice,
+    currency: input.currency ?? deal.currency,
+  });
+
   const count = await prisma.dealLineItem.count({ where: { dealId } });
 
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.dealLineItem.create({
       data: {
         dealId,
+        productId,
         brand: input.brand.trim(),
         itemName: input.itemName.trim(),
         qty: input.qty,
@@ -151,10 +161,24 @@ export async function updateLineItem(
     merged.taxPercent ?? 0,
   );
 
+  const brandChanged = merged.brand.trim() !== existing.brand.trim();
+  const itemNameChanged = merged.itemName.trim() !== existing.itemName.trim();
+  let productId = existing.productId;
+
+  if (!productId || brandChanged || itemNameChanged) {
+    productId = await findOrCreateProduct({
+      name: merged.itemName,
+      brand: merged.brand,
+      unitPrice: merged.unitPrice,
+      currency: merged.currency ?? undefined,
+    });
+  }
+
   const item = await prisma.$transaction(async (tx) => {
     const updated = await tx.dealLineItem.update({
       where: { id: lineItemId },
       data: {
+        productId,
         brand: merged.brand.trim(),
         itemName: merged.itemName.trim(),
         qty: merged.qty,
@@ -245,6 +269,8 @@ export async function createSupplierItem(dealId: string, input: SupplierItemInpu
   if (Object.keys(errors).length > 0) {
     return { success: false as const, errors };
   }
+
+  await findOrCreateSupplier({ companyName: input.supplierName });
 
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.supplierPipelineItem.create({

@@ -12,6 +12,15 @@ import type {
 import type { SortableDealField } from "./constants";
 import { getDeliveryStatusLabel } from "./delivery-status";
 
+export type DealLineItemSummary = {
+  id: string | null;
+  brand: string;
+  itemName: string;
+  qty: number;
+  amount: number;
+  totalAmount: number;
+};
+
 export type DealListItem = {
   id: string;
   companyName: string;
@@ -33,6 +42,9 @@ export type DealListItem = {
   qty: number;
   amount: number;
   totalAmount: number;
+  lineItemCount: number;
+  primaryLineItemId: string | null;
+  lineItems: DealLineItemSummary[];
   deliveryStatus: string;
   currency: string;
   nextActionDate: string | null;
@@ -82,6 +94,7 @@ export type DealInput = {
   deliveryNotes?: string | null;
   poNumber?: string | null;
   currency?: string;
+  dealTotal?: number;
   nextActionDate?: string | null;
   nextActionNote?: string | null;
   tags?: string[];
@@ -172,7 +185,7 @@ export type ActivityDto = {
   createdAt: string;
 };
 
-export type DealDetail = DealListItem & {
+export type DealDetail = Omit<DealListItem, "lineItems"> & {
   lineItems: LineItemDto[];
   supplierItems: SupplierItemDto[];
   activities: ActivityDto[];

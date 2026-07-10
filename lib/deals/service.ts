@@ -139,8 +139,11 @@ export async function listDeals(query: DealListQuery): Promise<DealListResponse>
       take: pageSize,
       include: {
         lineItems: {
+          orderBy: { sortOrder: "asc" },
           select: {
             id: true,
+            brand: true,
+            itemName: true,
             qty: true,
             amount: true,
             totalAmount: true,

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { Button } from "@/components/shared/button";
 import { StatusPill } from "@/components/shared/status-pill";
 import {
@@ -26,6 +28,98 @@ type DealsTableProps = {
 
 const NUMBER_FORMAT = new Intl.NumberFormat("en-US");
 
+function LineItemsCell({ deal }: { deal: DealListItem }) {
+  const [open, setOpen] = useState(false);
+  const items = deal.lineItems;
+
+  if (items.length === 0) {
+    return <span className="text-[var(--color-text-tertiary)]">No items</span>;
+  }
+
+  const brands = Array.from(new Set(items.map((item) => item.brand))).filter(Boolean);
+  const summaryLabel =
+    items.length === 1
+      ? `${items[0].brand} · ${items[0].itemName}`
+      : `${items.length} items · ${brands.slice(0, 2).join(", ")}${brands.length > 2 ? "…" : ""}`;
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="flex max-w-[220px] items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-2 py-1 text-left text-[12px] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-accent)]"
+      >
+        <span className="truncate">{summaryLabel}</span>
+        <svg
+          viewBox="0 0 20 20"
+          className={`h-3.5 w-3.5 shrink-0 text-[var(--color-text-tertiary)] transition-transform ${open ? "rotate-180" : ""}`}
+          fill="currentColor"
+          aria-hidden
+        >
+          <path
+            fillRule="evenodd"
+            d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </button>
+
+      {open ? (
+        <>
+          <button
+            type="button"
+            aria-label="Close line items"
+            className="fixed inset-0 z-10 cursor-default"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute left-0 top-full z-20 mt-1 w-[280px] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-primary)] shadow-[var(--shadow-lg)]">
+            <div className="max-h-64 overflow-y-auto">
+              <table className="w-full text-left text-[12px]">
+                <thead className="bg-[var(--color-bg-muted)] text-[10px] uppercase tracking-wide text-[var(--color-text-secondary)]">
+                  <tr>
+                    <th className="px-2.5 py-1.5">Brand / Item</th>
+                    <th className="px-2.5 py-1.5 text-right">Qty</th>
+                    <th className="px-2.5 py-1.5 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item, index) => (
+                    <tr
+                      key={item.id ?? index}
+                      className="border-t border-[var(--color-border-subtle)]"
+                    >
+                      <td className="px-2.5 py-1.5">
+                        <span className="font-medium text-[var(--color-text-primary)]">
+                          {item.brand}
+                        </span>
+                        <span className="block text-[var(--color-text-secondary)]">
+                          {item.itemName}
+                        </span>
+                      </td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                        {NUMBER_FORMAT.format(item.qty)}
+                      </td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                        {formatCurrency(item.totalAmount, deal.currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-center justify-between border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-muted)] px-2.5 py-1.5 text-[12px] font-medium">
+              <span className="text-[var(--color-text-secondary)]">Total</span>
+              <span className="tabular-nums">
+                {formatCurrency(deal.totalAmount, deal.currency)}
+              </span>
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export function DealsTable({
   deals,
   isLoading,
@@ -47,7 +141,7 @@ export function DealsTable({
     { field: "contactEmail", label: EXCEL_DEAL_COLUMN_LABELS.contactEmail },
     { field: "location", label: EXCEL_DEAL_COLUMN_LABELS.location },
     { field: "inquiry", label: EXCEL_DEAL_COLUMN_LABELS.inquiry },
-    { field: "brand", label: EXCEL_DEAL_COLUMN_LABELS.brand, sortable: true },
+    { field: "lineItems", label: "Line Items" },
     { field: "qty", label: EXCEL_DEAL_COLUMN_LABELS.qty, align: "right" },
     { field: "amount", label: EXCEL_DEAL_COLUMN_LABELS.amount, align: "right" },
     { field: "totalAmount", label: EXCEL_DEAL_COLUMN_LABELS.totalAmount, align: "right" },
@@ -147,8 +241,8 @@ export function DealsTable({
                 <td className="max-w-xs truncate text-[var(--color-text-secondary)]">
                   {deal.inquiry ?? "—"}
                 </td>
-                <td className="text-[var(--color-text-secondary)]">
-                  {deal.brand || "—"}
+                <td>
+                  <LineItemsCell deal={deal} />
                 </td>
                 <td className="text-right tabular-nums">
                   {NUMBER_FORMAT.format(deal.qty)}

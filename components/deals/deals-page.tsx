@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { DealDetailPanel } from "@/components/deals/deal-detail-panel";
-import { DealsEditableTable } from "@/components/deals/deals-editable-table";
 import { DealsKanban } from "@/components/deals/deals-kanban";
+import { DealsTable } from "@/components/deals/deals-table";
 import { DealForm } from "@/components/deals/deal-form";
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
@@ -521,20 +521,15 @@ export function DealsPage({ initialData }: DealsPageProps) {
           </div>
         ) : (
           <>
-        <p className="border-b border-[var(--color-border-subtle)] px-4 py-2 text-[12px] text-[var(--color-text-tertiary)]">
-          Click any cell to edit. Changes save when you press Enter or click away.
-        </p>
-        <DealsEditableTable
+        <DealsTable
           deals={data.data}
           isLoading={isLoading}
           selectedIds={selectedIds}
           sortField={filters.sort}
           onDelete={handleDelete}
-          onError={setMessage}
           onOpenCreate={openCreateModal}
           onOpenDetail={openDetailPanel}
           onEdit={openEditModal}
-          onRefresh={fetchDeals}
           onSort={toggleSort}
           onToggleSelect={toggleSelect}
           onToggleSelectAll={toggleSelectAll}

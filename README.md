@@ -2,7 +2,7 @@
 
 A professional web application for tracking sales pipelines, managing deals, monitoring supplier procurement, and analyzing deal flow — with seamless Excel integration.
 
-**Repository:** [github.com/marcelldjaja7-svg/Cursor---Sales-and-Deal-Tracker](https://github.com/marcelldjaja7-svg/Cursor---Sales-and-Deal-Tracker)
+**Repository:** [github.com/marcelldjaja7-svg/Deal-Flow-App](https://github.com/marcelldjaja7-svg/Deal-Flow-App)
 
 ## Overview
 
@@ -68,8 +68,8 @@ Company Name · PIC · Contact Tel · Contact Email · Project Location · Inqui
 ### Development Setup
 
 ```bash
-git clone https://github.com/marcelldjaja7-svg/Cursor---Sales-and-Deal-Tracker.git
-cd Cursor---Sales-and-Deal-Tracker
+git clone https://github.com/marcelldjaja7-svg/Deal-Flow-App.git
+cd Deal-Flow-App
 
 npm install
 cp .env.example .env

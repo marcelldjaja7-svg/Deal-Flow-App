@@ -1,15 +1,18 @@
 "use client";
 
-import type { SupplierStatus } from "@prisma/client";
+import type { BacklogPriority, BacklogReason, SupplierStatus } from "@prisma/client";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
+import { Modal } from "@/components/shared/modal";
 import { Select } from "@/components/shared/select";
 import { SlideOver } from "@/components/shared/slide-over";
 import { StatusPill } from "@/components/shared/status-pill";
 import { SupplierStatusPill } from "@/components/shared/supplier-status-pill";
 import {
+  BACKLOG_PRIORITY_OPTIONS,
+  BACKLOG_REASON_OPTIONS,
   DELIVERY_REQUIRED_PROGRESS,
   LOST_REASON_LABELS,
   SUPPLIER_STATUS_OPTIONS,
@@ -93,6 +96,11 @@ export function DealDetailPanel({
   const [showLineForm, setShowLineForm] = useState(false);
   const [showSupplierForm, setShowSupplierForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showBacklogModal, setShowBacklogModal] = useState(false);
+  const [backlogReason, setBacklogReason] = useState<BacklogReason>("waiting_quote");
+  const [backlogPriority, setBacklogPriority] = useState<BacklogPriority>("medium");
+  const [backlogNotes, setBacklogNotes] = useState("");
+  const [backlogFollowUp, setBacklogFollowUp] = useState("");
 
   const fetchDeal = useCallback(async () => {
     if (!dealId) return;
@@ -209,11 +217,43 @@ export function DealDetailPanel({
     if (response.ok) applyDealUpdate(json.deal as DealDetail);
   };
 
+  const handleMoveToBacklog = async () => {
+    if (!deal) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/backlog", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dealId: deal.id,
+          reason: backlogReason,
+          priority: backlogPriority,
+          notes: backlogNotes || undefined,
+          followUpDate: backlogFollowUp || undefined,
+        }),
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        setError(json.error ?? json.errors?.general ?? "Failed to move to backlog");
+        return;
+      }
+      setShowBacklogModal(false);
+      setBacklogNotes("");
+      setBacklogFollowUp("");
+      onUpdated();
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const showDelivery = deal
     ? DELIVERY_REQUIRED_PROGRESS.includes(deal.progress)
     : false;
 
   return (
+    <>
     <SlideOver
       open={open}
       title={deal?.companyName ?? "Deal Details"}
@@ -222,6 +262,11 @@ export function DealDetailPanel({
       footer={
         deal ? (
           <div className="flex flex-wrap justify-end gap-2">
+            {!deal.isBacklogged ? (
+              <Button variant="secondary" onClick={() => setShowBacklogModal(true)}>
+                Move to Backlog
+              </Button>
+            ) : null}
             <Button variant="secondary" onClick={() => onEdit(deal)}>
               Edit Deal
             </Button>
@@ -578,5 +623,56 @@ export function DealDetailPanel({
         </div>
       ) : null}
     </SlideOver>
+
+    <Modal
+      open={showBacklogModal}
+      title="Move to Backlog"
+      onClose={() => setShowBacklogModal(false)}
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-[var(--color-text-secondary)]">
+          Park this deal until a blocker is resolved. It will be hidden from the
+          active pipeline.
+        </p>
+        <Select
+          label="Reason"
+          value={backlogReason}
+          onChange={(e) => setBacklogReason(e.target.value as BacklogReason)}
+          options={BACKLOG_REASON_OPTIONS.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+        />
+        <Select
+          label="Priority"
+          value={backlogPriority}
+          onChange={(e) => setBacklogPriority(e.target.value as BacklogPriority)}
+          options={BACKLOG_PRIORITY_OPTIONS.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+        />
+        <Input
+          label="Follow-up date"
+          type="date"
+          value={backlogFollowUp}
+          onChange={(e) => setBacklogFollowUp(e.target.value)}
+        />
+        <Input
+          label="Notes"
+          value={backlogNotes}
+          onChange={(e) => setBacklogNotes(e.target.value)}
+        />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setShowBacklogModal(false)}>
+            Cancel
+          </Button>
+          <Button disabled={saving} onClick={handleMoveToBacklog}>
+            Move to Backlog
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  </>
   );
 }

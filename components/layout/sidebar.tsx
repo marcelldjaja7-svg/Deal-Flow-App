@@ -2,14 +2,48 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+type NavBadges = {
+  deliveries: number;
+  backlog: number;
+  suppliers: number;
+};
 
 const navItems = [
-  { href: "/", label: "Dashboard", icon: "▦" },
-  { href: "/deals", label: "Deals", icon: "◫" },
+  { href: "/", label: "Dashboard", icon: "▦", badgeKey: null },
+  { href: "/deals", label: "Deals", icon: "◫", badgeKey: null },
+  { href: "/suppliers", label: "Suppliers", icon: "◎", badgeKey: "suppliers" as const },
+  { href: "/backlog", label: "Backlog", icon: "⏸", badgeKey: "backlog" as const },
+  { href: "/deliveries", label: "Deliveries", icon: "📦", badgeKey: "deliveries" as const },
+  { href: "/settings", label: "Settings", icon: "⚙", badgeKey: null },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [badges, setBadges] = useState<NavBadges | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadBadges() {
+      try {
+        const response = await fetch("/api/nav-badges");
+        if (!response.ok) return;
+        const json = await response.json();
+        if (!cancelled) setBadges(json.data ?? json);
+      } catch {
+        // Badges are optional UI enhancement
+      }
+    }
+
+    void loadBadges();
+    const interval = setInterval(loadBadges, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
 
   return (
     <aside className="flex h-full w-60 flex-col border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-primary)]">
@@ -28,6 +62,8 @@ export function Sidebar() {
             item.href === "/"
               ? pathname === "/"
               : pathname.startsWith(item.href);
+          const badgeCount =
+            item.badgeKey && badges ? badges[item.badgeKey] : 0;
 
           return (
             <Link
@@ -42,7 +78,12 @@ export function Sidebar() {
               <span aria-hidden className="text-base">
                 {item.icon}
               </span>
-              {item.label}
+              <span className="flex-1">{item.label}</span>
+              {badgeCount > 0 ? (
+                <span className="rounded-full bg-[var(--color-danger)] px-2 py-0.5 text-[10px] font-semibold text-white">
+                  {badgeCount > 99 ? "99+" : badgeCount}
+                </span>
+              ) : null}
             </Link>
           );
         })}

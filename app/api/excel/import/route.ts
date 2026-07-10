@@ -1,0 +1,23 @@
+import type { NextRequest } from "next/server";
+
+import { jsonError } from "@/lib/api-response";
+import { importDealsFromBuffer } from "@/lib/excel/service";
+
+export async function POST(request: NextRequest) {
+  try {
+    const formData = await request.formData();
+    const file = formData.get("file");
+
+    if (!file || !(file instanceof File)) {
+      return jsonError("No file uploaded", 400);
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const result = await importDealsFromBuffer(buffer);
+
+    return Response.json(result);
+  } catch (error) {
+    console.error("POST /api/excel/import failed:", error);
+    return jsonError("Import failed", 500);
+  }
+}

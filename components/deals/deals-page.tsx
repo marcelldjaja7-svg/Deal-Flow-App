@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { DealDetailPanel } from "@/components/deals/deal-detail-panel";
+import { DealsKanban } from "@/components/deals/deals-kanban";
 import { DealForm } from "@/components/deals/deal-form";
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
@@ -53,9 +54,12 @@ export function DealsPage({ initialData }: DealsPageProps) {
       sort: searchParams.get("sort") ?? "updatedAt",
       order: searchParams.get("order") ?? "desc",
       page: searchParams.get("page") ?? "1",
+      view: searchParams.get("view") ?? "table",
     }),
     [searchParams],
   );
+
+  const isKanban = filters.view === "kanban";
 
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -74,7 +78,12 @@ export function DealsPage({ initialData }: DealsPageProps) {
   const fetchDeals = useCallback(async () => {
     setIsLoading(true);
     try {
-      const response = await fetch(`/api/deals?${queryString}`);
+      const params = new URLSearchParams(queryString);
+      if (isKanban) {
+        params.set("pageSize", "100");
+        params.delete("page");
+      }
+      const response = await fetch(`/api/deals?${params.toString()}`);
       if (!response.ok) throw new Error("Failed to fetch deals");
       const json = (await response.json()) as DealListResponse;
       setData(json);
@@ -85,7 +94,7 @@ export function DealsPage({ initialData }: DealsPageProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [queryString]);
+  }, [queryString, isKanban]);
 
   useEffect(() => {
     setDetailDealId(searchParams.get("deal"));
@@ -263,7 +272,33 @@ export function DealsPage({ initialData }: DealsPageProps) {
             Track pipeline progress, totals, and delivery timelines.
           </p>
         </div>
-        <Button onClick={openCreateModal}>+ New Deal</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-[var(--color-border-subtle)] bg-white p-1">
+            <button
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                !isKanban
+                  ? "bg-[var(--color-accent)] text-white"
+                  : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+              }`}
+              onClick={() => updateParams({ view: "table" })}
+              type="button"
+            >
+              Table
+            </button>
+            <button
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                isKanban
+                  ? "bg-[var(--color-accent)] text-white"
+                  : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+              }`}
+              onClick={() => updateParams({ view: "kanban" })}
+              type="button"
+            >
+              Kanban
+            </button>
+          </div>
+          <Button onClick={openCreateModal}>+ New Deal</Button>
+        </div>
       </div>
 
       {message ? (
@@ -343,6 +378,34 @@ export function DealsPage({ initialData }: DealsPageProps) {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-white shadow-[var(--shadow-md)]">
+        {isKanban ? (
+          <div className="p-4">
+            {isLoading ? (
+              <p className="py-8 text-center text-sm text-[var(--color-text-secondary)]">
+                Loading deals...
+              </p>
+            ) : data.data.length === 0 ? (
+              <div className="py-10 text-center">
+                <p className="text-base font-medium text-[var(--color-text-primary)]">
+                  No deals found
+                </p>
+                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                  Create your first deal or adjust your filters.
+                </p>
+                <Button className="mt-4" onClick={openCreateModal}>
+                  + New Deal
+                </Button>
+              </div>
+            ) : (
+              <DealsKanban
+                deals={data.data}
+                onDealClick={openDetailPanel}
+                onProgressChange={handleInlineProgress}
+              />
+            )}
+          </div>
+        ) : (
+          <>
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
@@ -542,6 +605,8 @@ export function DealsPage({ initialData }: DealsPageProps) {
             </Button>
           </div>
         </div>
+          </>
+        )}
       </div>
 
       <DealDetailPanel

@@ -1,4 +1,11 @@
-import type { DealProgress, DealStatus, LostReason, SupplierStatus } from "@prisma/client";
+import type {
+  BacklogPriority,
+  BacklogReason,
+  DealProgress,
+  DealStatus,
+  LostReason,
+  SupplierStatus,
+} from "@prisma/client";
 
 export const DEAL_PROGRESS_LABELS: Record<DealProgress, string> = {
   inquiry: "Inquiry",
@@ -73,3 +80,33 @@ export const SUPPLIER_STATUS_LABELS = {
 export const SUPPLIER_STATUS_OPTIONS = (
   Object.entries(SUPPLIER_STATUS_LABELS) as [SupplierStatus, string][]
 ).map(([value, label]) => ({ value, label }));
+
+export const BACKLOG_REASON_LABELS = {
+  waiting_quote: "Waiting for Supplier Quote",
+  internal_approval: "Internal Approval Pending",
+  supplier_delay: "Supplier Delay",
+  customer_hold: "Customer On Hold",
+  budget_pending: "Budget Not Approved",
+  other: "Other",
+} as const;
+
+export const BACKLOG_REASON_OPTIONS = (
+  Object.entries(BACKLOG_REASON_LABELS) as [BacklogReason, string][]
+).map(([value, label]) => ({ value, label }));
+
+export const BACKLOG_PRIORITY_OPTIONS: { value: BacklogPriority; label: string }[] = [
+  { value: "critical", label: "Critical" },
+  { value: "high", label: "High" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low" },
+];
+
+/** Active pipeline stages shown on the deals kanban board */
+export const KANBAN_COLUMNS: DealProgress[] = [
+  "inquiry",
+  "quoting",
+  "negotiation",
+  "order_received",
+  "won",
+  "in_delivery",
+];

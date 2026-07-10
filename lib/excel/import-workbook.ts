@@ -16,6 +16,8 @@ import {
   type SheetImportResult,
 } from "@/lib/excel/import-helpers";
 import { mapRowWithMapping } from "@/lib/excel/preview";
+import { findOrCreateProduct } from "@/lib/products/service";
+import { findOrCreateSupplier } from "@/lib/supplier-masters/service";
 
 export type ImportWorkbookOptions = {
   dealsMapping?: Record<string, string>;
@@ -210,6 +212,16 @@ async function importLineItemsSheet(
     if (sku) {
       const product = await prisma.productMaster.findUnique({ where: { sku } });
       productId = product?.id ?? null;
+    }
+
+    if (!productId) {
+      productId = await findOrCreateProduct({
+        name: itemName,
+        brand,
+        unitPrice,
+        currency: deal.currency,
+        sku: sku || null,
+      });
     }
 
     try {
@@ -423,6 +435,7 @@ async function importSupplierPipelineSheet(
     };
 
     try {
+      await findOrCreateSupplier({ companyName: supplierName });
       await prisma.supplierPipelineItem.create({ data });
       result.created++;
     } catch {

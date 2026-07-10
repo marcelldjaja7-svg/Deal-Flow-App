@@ -230,3 +230,48 @@ export async function findProductBySkuOrName(sku?: string, name?: string) {
   }
   return null;
 }
+
+function normalizeProductKey(name: string, brand: string) {
+  return `${name.trim().toLowerCase()}::${brand.trim().toLowerCase()}`;
+}
+
+export async function findOrCreateProduct(input: {
+  name: string;
+  brand: string;
+  unitPrice?: number | null;
+  currency?: string;
+  sku?: string | null;
+}): Promise<string> {
+  const name = input.name.trim();
+  const brand = input.brand.trim();
+  const sku = input.sku?.trim() || null;
+
+  if (sku) {
+    const bySku = await prisma.productMaster.findUnique({ where: { sku } });
+    if (bySku) return bySku.id;
+  }
+
+  const candidates = await prisma.productMaster.findMany({
+    select: { id: true, name: true, brand: true },
+  });
+
+  const targetKey = normalizeProductKey(name, brand);
+  const match = candidates.find(
+    (product) => normalizeProductKey(product.name, product.brand) === targetKey,
+  );
+
+  if (match) return match.id;
+
+  const created = await prisma.productMaster.create({
+    data: {
+      sku,
+      name,
+      brand,
+      listPrice: input.unitPrice ?? null,
+      currency: input.currency ?? "USD",
+      isActive: true,
+    },
+  });
+
+  return created.id;
+}

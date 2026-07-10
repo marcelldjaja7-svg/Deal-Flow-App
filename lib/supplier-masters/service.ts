@@ -262,3 +262,29 @@ export async function deleteSupplierMaster(id: string) {
   await prisma.supplierMaster.delete({ where: { id } });
   return { success: true as const };
 }
+
+export async function findOrCreateSupplier(input: {
+  companyName: string;
+}): Promise<string> {
+  const companyName = input.companyName.trim();
+  const normalized = companyName.toLowerCase();
+
+  const candidates = await prisma.supplierMaster.findMany({
+    select: { id: true, companyName: true },
+  });
+
+  const match = candidates.find(
+    (supplier) => supplier.companyName.trim().toLowerCase() === normalized,
+  );
+
+  if (match) return match.id;
+
+  const created = await prisma.supplierMaster.create({
+    data: {
+      companyName,
+      progress: "waiting_quote",
+    },
+  });
+
+  return created.id;
+}

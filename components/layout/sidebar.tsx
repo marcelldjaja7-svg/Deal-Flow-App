@@ -205,7 +205,7 @@ export function Sidebar({
       cancelled = true;
       clearInterval(interval);
     };
-  }, []);
+  }, [pathname]);
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);

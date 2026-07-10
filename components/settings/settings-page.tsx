@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 
 import { ExcelCloudPanel } from "@/components/settings/excel-cloud-panel";
 import { ExcelImportWizard } from "@/components/settings/excel-import-wizard";
+import { MobileAccessPanel } from "@/components/settings/mobile-access-panel";
 import { NotificationLogPanel } from "@/components/settings/notification-log-panel";
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
@@ -400,15 +401,13 @@ export function SettingsPage() {
       </div>
 
       <div className="surface p-5">
-        <h2 className="text-base font-semibold">Local & Mobile Access</h2>
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Run <code>npm run dev</code> on your laptop, then open the app from your phone on the
-          same Wi‑Fi network using your computer&apos;s IP address.
+        <h2 className="text-title text-base">Local & Mobile Access</h2>
+        <p className="mt-1 text-[13px] text-[var(--color-text-secondary)]">
+          Run on your laptop and open the same app from your phone on the same Wi‑Fi network.
         </p>
-        <p className="mt-2 text-xs text-[var(--color-text-tertiary)]">
-          Example: <code>http://192.168.1.10:3000</code> — set <code>APP_URL</code> to this
-          address for email report links.
-        </p>
+        <div className="mt-4">
+          <MobileAccessPanel />
+        </div>
       </div>
 
       <div className="surface p-5">

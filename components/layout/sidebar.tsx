@@ -169,11 +169,8 @@ export function Sidebar() {
     <aside className="flex h-full w-56 flex-col border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-primary)]">
       <div className="px-4 py-5">
         <h1 className="text-[15px] font-semibold tracking-tight text-[var(--color-text-primary)]">
-          Sales & Deals
+          Deal Flow
         </h1>
-        <p className="mt-0.5 text-xs text-[var(--color-text-tertiary)]">
-          ERP Tracker
-        </p>
       </div>
 
       <nav className="flex flex-1 flex-col overflow-y-auto px-2">

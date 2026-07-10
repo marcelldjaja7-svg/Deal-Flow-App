@@ -26,6 +26,7 @@ type DealsEditableTableProps = {
   onSort: (field: (typeof SORTABLE_DEAL_FIELDS)[number]) => void;
   sortIndicator: (field: string) => string;
   onOpenDetail: (deal: DealListItem) => void;
+  onEdit: (deal: DealListItem) => void;
   onOpenCreate: () => void;
   onDelete: (deal: DealListItem) => void;
   onRefresh: () => Promise<void>;

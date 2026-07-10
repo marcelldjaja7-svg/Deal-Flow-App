@@ -533,6 +533,7 @@ export function DealsPage({ initialData }: DealsPageProps) {
           onError={setMessage}
           onOpenCreate={openCreateModal}
           onOpenDetail={openDetailPanel}
+          onEdit={openEditModal}
           onRefresh={fetchDeals}
           onSort={toggleSort}
           onToggleSelect={toggleSelect}

@@ -610,6 +610,7 @@ export function DealsPage({ initialData }: DealsPageProps) {
           isSubmitting={isSubmitting}
           onCancel={closeModal}
           onSubmit={handleSubmit}
+          onPricingChanged={fetchDeals}
         />
       </Modal>
 

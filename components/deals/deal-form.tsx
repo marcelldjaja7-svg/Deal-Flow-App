@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
+import { LineItemsEditor } from "@/components/deals/line-items-editor";
 import { Select } from "@/components/shared/select";
 import {
   DEAL_PROGRESS_OPTIONS,
@@ -29,6 +30,7 @@ type DealFormProps = {
   onCancel: () => void;
   isSubmitting?: boolean;
   errors?: Record<string, string>;
+  onPricingChanged?: () => void;
 };
 
 const emptyForm: DealInput = {
@@ -52,6 +54,7 @@ export function DealForm({
   onCancel,
   isSubmitting,
   errors = {},
+  onPricingChanged,
 }: DealFormProps) {
   const [form, setForm] = useState<DealInput>(() =>
     initial
@@ -322,6 +325,38 @@ export function DealForm({
           </div>
         </div>
       ) : null}
+
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-muted)] p-4">
+        {initial?.id ? (
+          <LineItemsEditor
+            dealId={initial.id}
+            currency={form.currency ?? "USD"}
+            onChanged={onPricingChanged}
+          />
+        ) : (
+          <Input
+            label="Deal Value (pricing)"
+            name="dealTotal"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="0.00"
+            value={form.dealTotal ?? ""}
+            onChange={(event) =>
+              update(
+                "dealTotal",
+                event.target.value === "" ? undefined : Number(event.target.value),
+              )
+            }
+            error={errors.dealTotal}
+          />
+        )}
+        {!initial?.id ? (
+          <p className="mt-1.5 text-[11px] text-[var(--color-text-tertiary)]">
+            Set a total value now, or add detailed line items after saving the deal.
+          </p>
+        ) : null}
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Input

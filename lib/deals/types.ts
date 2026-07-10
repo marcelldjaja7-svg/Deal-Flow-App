@@ -33,6 +33,8 @@ export type DealListItem = {
   qty: number;
   amount: number;
   totalAmount: number;
+  lineItemCount: number;
+  primaryLineItemId: string | null;
   deliveryStatus: string;
   currency: string;
   nextActionDate: string | null;
@@ -82,6 +84,7 @@ export type DealInput = {
   deliveryNotes?: string | null;
   poNumber?: string | null;
   currency?: string;
+  dealTotal?: number;
   nextActionDate?: string | null;
   nextActionNote?: string | null;
   tags?: string[];

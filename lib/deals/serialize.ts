@@ -45,7 +45,8 @@ function resolvePoNumber(
 export function serializeDeal(
   deal: Deal,
   extras?: {
-    lineItems?: Pick<DealLineItem, "qty" | "amount" | "totalAmount">[];
+    lineItems?: (Pick<DealLineItem, "qty" | "amount" | "totalAmount"> &
+      Partial<Pick<DealLineItem, "id" | "unitPrice">>)[];
     supplierItems?: Pick<SupplierPipelineItem, "poNumber">[];
   },
 ): DealListItem {
@@ -77,6 +78,8 @@ export function serializeDeal(
     qty,
     amount,
     totalAmount,
+    lineItemCount: lineItems.length,
+    primaryLineItemId: lineItems[0]?.id ?? null,
     deliveryStatus: getDeliveryStatusLabel({
       progress: deal.progress,
       status: deal.status,

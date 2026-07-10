@@ -211,7 +211,7 @@ export function Sidebar({
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   return (
-    <aside className="flex h-full w-[var(--sidebar-width)] flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]">
+    <aside className="flex h-full w-full flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]">
       <div className="border-b border-[var(--sidebar-border)] px-4 py-4">
         <div className={`flex items-center gap-2.5 ${collapsed ? "md:justify-center" : ""}`}>
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--sidebar-accent)] text-sm font-bold text-white">

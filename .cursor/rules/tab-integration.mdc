@@ -21,4 +21,4 @@ alwaysApply: false
 - **Supplier allocations** on a deal are `supplierName` + `category` only. Supplier Pipeline matches categories to line items (exact match, one line item per deal max once) and rolls up GPM using `ProductMaster.costPrice`.
 - **No backlog** — do not reintroduce `BacklogItem`, `isBacklogged`, or `/backlog` routes.
 - Recompute `dealTotal` inside the same `$transaction` as any line-item mutation.
-- `Deal.poNumber` is the **customer** PO; `SupplierPipelineItem.poNumber` is **our** PO to a supplier. Keep them distinct in `serializeDeal`.
+- **Mark as Finished** — Deals table toggle (`PATCH /api/deals/[id]/finish`). Enabled when `expectedDeliveryDate > poDate`; sets `progress: done` and `customerDeliveryStatus: delivered`.

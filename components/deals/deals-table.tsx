@@ -8,6 +8,7 @@ import {
   EXCEL_DEAL_COLUMN_LABELS,
   SORTABLE_DEAL_FIELDS,
 } from "@/lib/deals/constants";
+import { dealListItemCanFinish, isDealFinished } from "@/lib/deals/finish-utils";
 import type { DealListItem } from "@/lib/deals/types";
 import { formatCurrency } from "@/lib/format";
 
@@ -24,6 +25,8 @@ type DealsTableProps = {
   onEdit: (deal: DealListItem) => void;
   onOpenCreate: () => void;
   onDelete: (deal: DealListItem) => void;
+  onMarkFinished: (deal: DealListItem, finished: boolean) => void;
+  finishingId?: string | null;
 };
 
 const NUMBER_FORMAT = new Intl.NumberFormat("en-US");
@@ -133,6 +136,8 @@ export function DealsTable({
   onEdit,
   onOpenCreate,
   onDelete,
+  onMarkFinished,
+  finishingId = null,
 }: DealsTableProps) {
   const headers: { field: string; label: string; sortable?: boolean; align?: "right" }[] = [
     { field: "companyName", label: EXCEL_DEAL_COLUMN_LABELS.companyName, sortable: true },
@@ -148,6 +153,7 @@ export function DealsTable({
     { field: "progress", label: EXCEL_DEAL_COLUMN_LABELS.progress, sortable: true },
     { field: "poNumber", label: EXCEL_DEAL_COLUMN_LABELS.poNumber },
     { field: "deliveryStatus", label: EXCEL_DEAL_COLUMN_LABELS.deliveryStatus },
+    { field: "markFinished", label: "Mark as Finished" },
   ];
 
   return (
@@ -190,7 +196,7 @@ export function DealsTable({
         <tbody>
           {isLoading ? (
             <tr>
-              <td colSpan={15} className="py-8 text-center text-[var(--color-text-secondary)]">
+              <td colSpan={16} className="py-8 text-center text-[var(--color-text-secondary)]">
                 Loading deals...
               </td>
             </tr>
@@ -273,6 +279,25 @@ export function DealsTable({
                   >
                     {deal.deliveryStatus}
                   </span>
+                </td>
+                <td>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      aria-label={`Mark ${deal.companyName} as finished`}
+                      checked={isDealFinished(deal.progress)}
+                      disabled={
+                        finishingId === deal.id ||
+                        (!dealListItemCanFinish(deal) &&
+                          !isDealFinished(deal.progress))
+                      }
+                      onChange={(event) =>
+                        onMarkFinished(deal, event.target.checked)
+                      }
+                      className="h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40"
+                    />
+                    <span className="sr-only">Mark as Finished</span>
+                  </label>
                 </td>
                 <td>
                   <div className="flex gap-1">

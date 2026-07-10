@@ -47,6 +47,7 @@ export function DealsPage({ initialData }: DealsPageProps) {
     { id: string; name: string; filters: Record<string, string>; sort: { field: string; order: string } }[]
   >([]);
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
+  const [finishingId, setFinishingId] = useState<string | null>(null);
 
   const queryString = searchParams.toString();
 
@@ -259,6 +260,29 @@ export function DealsPage({ initialData }: DealsPageProps) {
       setFormErrors({ general: "Unable to save deal." });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleMarkFinished = async (deal: DealListItem, finished: boolean) => {
+    setFinishingId(deal.id);
+    try {
+      const response = await fetch(`/api/deals/${deal.id}/finish`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ finished }),
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        setMessage(json.error ?? "Could not update finish status.");
+        return;
+      }
+      setMessage(finished ? `${deal.companyName} marked as finished.` : `${deal.companyName} reopened.`);
+      await fetchDeals();
+      if (detailDealId === deal.id) {
+        setDetailRefreshKey((key) => key + 1);
+      }
+    } finally {
+      setFinishingId(null);
     }
   };
 
@@ -508,7 +532,9 @@ export function DealsPage({ initialData }: DealsPageProps) {
           isLoading={isLoading}
           selectedIds={selectedIds}
           sortField={filters.sort}
+          finishingId={finishingId}
           onDelete={handleDelete}
+          onMarkFinished={handleMarkFinished}
           onOpenCreate={openCreateModal}
           onOpenDetail={openDetailPanel}
           onEdit={openEditModal}

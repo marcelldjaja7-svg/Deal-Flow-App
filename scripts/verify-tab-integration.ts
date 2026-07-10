@@ -4,6 +4,7 @@
  */
 import { calculateEtaDays, formatEtaLabel } from "../lib/deals/delivery-status";
 import { DEAL_PROGRESS_LABELS } from "../lib/deals/constants";
+import { canMarkDealFinished } from "../lib/deals/finish-utils";
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(`FAIL: ${message}`);
@@ -19,5 +20,12 @@ assert(eta === 3, "ETA calculates days from today");
 
 assert(formatEtaLabel(-2) === "2d overdue", "overdue ETA label");
 assert(formatEtaLabel(0) === "Today", "today ETA label");
+
+const past = new Date();
+past.setDate(past.getDate() - 10);
+const future = new Date();
+future.setDate(future.getDate() + 5);
+assert(canMarkDealFinished(past, future), "can mark finished when delivery after PO");
+assert(!canMarkDealFinished(future, past), "cannot mark finished when delivery before PO");
 
 console.log("\nAll workflow checks passed.");

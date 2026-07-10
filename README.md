@@ -104,7 +104,8 @@ npm install
 cp .env.example .env
 
 npm run db:migrate   # apply migrations (includes workflow simplification)
-npm run db:seed      # notification settings + sample deals/suppliers
+npm run db:seed      # Ensure products, suppliers, and demo deals (skips existing companies)
+SEED_DEMO=true npm run db:seed   # Clear deals and reload full best-practice demo dataset
 npm run dev          # or: npm run dev:lan (prints phone URLs)
 ```
 
@@ -131,7 +132,8 @@ npm run db:reset
 |---------|-------------|
 | `npm run db:migrate` | Create and apply migrations |
 | `npm run db:push` | Push schema changes without migration (dev) |
-| `npm run db:seed` | Seed settings and sample data |
+| `npm run db:seed` | Ensure demo products, suppliers, and deals |
+| `SEED_DEMO=true npm run db:seed` | Reset deals and load full demo dataset |
 | `npm run db:studio` | Open Prisma Studio |
 | `npm run db:reset` | Reset database and re-seed |
 | `npm run verify:integration` | Run workflow acceptance checks (progress, ETA) |

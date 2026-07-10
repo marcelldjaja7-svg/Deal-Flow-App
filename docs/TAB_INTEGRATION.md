@@ -40,7 +40,7 @@ flowchart TB
 | **Open / won / closed** | `ACTIVE_PIPELINE_PROGRESS`, `WON_DEAL_PROGRESS` (`po_received`, `done`), `CLOSED_DEAL_PROGRESS` (`no_response`, `done`) in `lib/deals/constants.ts` |
 | **Customer delivery** | `customerDeliveryStatus` on PO Received / Done deals: `preparing_item`, `to_be_delivered`, `delivered` |
 | **Delivery dates** | `expectedDeliveryDate` required for PO Received; ETA = days from today via `lib/deals/delivery-status.ts` |
-| **Inquiry / PO dates** | Shown with delivery section on deal form (`inquiryDate`, `poDate`) |
+| **Mark as Finished** | Deals table toggle: when expected delivery date > PO date, sets `progress: done` and `customerDeliveryStatus: delivered` via `PATCH /api/deals/[id]/finish` |
 
 **Removed in v1.4:** Backlog tab, `BacklogItem`, `isBacklogged`, supplier item status enum, procurement rollup.
 

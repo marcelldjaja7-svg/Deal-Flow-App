@@ -1,134 +1,109 @@
-# Tab Integration — Deals · Backlog · Supplier
+# Tab Integration — Deals · Supplier Pipeline · Deliveries
 
-Cross-tab consistency guide for the deal aggregate and its tab projections. See also [DATA_MODEL.md](./DATA_MODEL.md) and [PRODUCT_REQUIREMENTS.md](./PRODUCT_REQUIREMENTS.md) §7.6.
+Cross-tab consistency guide for the deal aggregate and its tab projections. See also [DATA_MODEL.md](./DATA_MODEL.md) and [PRODUCT_REQUIREMENTS.md](./PRODUCT_REQUIREMENTS.md).
 
-**Cursor rule:** `.cursor/rules/tab-integration.mdc` (globs: deal/backlog/supplier/delivery paths).
+**Cursor rule:** `.cursor/rules/tab-integration.mdc` (globs: deal/supplier/delivery paths).
 
 ---
 
 ## 1. Principle
 
-Backlog and Supplier **annotate** the deal; they do not own commercial fields (`dealTotal`, customer PO, line items). Tabs join by `dealId`, never by company name.
+Supplier allocations and delivery fields **annotate** the deal; they do not own commercial fields (`dealTotal`, customer PO, line items). Tabs join by `dealId`, never by company name.
 
 ```mermaid
 flowchart TB
   subgraph dealAggregate [Deal aggregate]
     Deal
     LineItems[DealLineItem]
-    BacklogItem
     SupplierItems[SupplierPipelineItem]
+    Products[ProductMaster]
   end
   subgraph tabs [Tab projections]
     DealsTab[Deals]
-    BacklogTab[Backlog]
-    SupplierTab[Supplier]
+    SupplierTab[Supplier Pipeline]
     DeliveriesTab[Deliveries]
   end
   Deal --> DealsTab
   Deal --> DeliveriesTab
-  BacklogItem --> BacklogTab
   SupplierItems --> SupplierTab
+  LineItems --> Products
+  Products --> SupplierTab
 ```
 
 ---
 
-## 2. Progress-only workflow
+## 2. Progress and delivery workflow
 
 | Topic | Rule |
 |-------|------|
-| **No `Deal.status`** | Workflow uses `progress` only: `inquiry` → `quote` → `order_received` → `on_delivery` → `delivered` / `lost` |
-| **Open / won / closed** | Use `ACTIVE_PIPELINE_PROGRESS`, `WON_DEAL_PROGRESS`, `CLOSED_DEAL_PROGRESS` in `lib/deals/constants.ts` |
-| **Deliveries gate** | `DELIVERY_REQUIRED_PROGRESS` = `order_received`, `on_delivery`, `delivered` |
+| **Deal progress** | `inquiry` → `quote` → `po_received` / `no_response` |
+| **Open / won / closed** | `ACTIVE_PIPELINE_PROGRESS`, `WON_DEAL_PROGRESS` (`po_received`), `CLOSED_DEAL_PROGRESS` (`no_response`) in `lib/deals/constants.ts` |
+| **Customer delivery** | `customerDeliveryStatus` on PO Received deals: `waiting_for_warehouse`, `preparing_item`, `on_delivery`, `delivered` |
+| **Delivery dates** | `expectedDeliveryDate` required for PO Received; ETA = days from today via `lib/deals/delivery-status.ts` |
+| **Inquiry / PO dates** | `inquiryDate`, `poDate` for cycle-time tracking (no next-action note) |
 
-**Status:** Implemented (PR #9 + this integration pass).
-
----
-
-## 3. Backlog consistency (§2.2, §4.5)
-
-| Item | Status |
-|------|--------|
-| Single write path `upsertBacklogForDeal` in `lib/backlog/service.ts` | **Done** |
-| Excel import uses backlog service (not direct `isBacklogged`) | **Done** |
-| Re-entry resets `createdAt` for days-in-backlog | **Done** |
-| `assertBacklogConsistency(dealId)` after mutations | **Done** |
-| `isBacklogged` only written in backlog service (seed excepted) | **Done** |
-| Auto-suggest promote when supplier advances past `waiting_quote` and backlog reason is `waiting_quote` | **Done** (API flag + UI prompt) |
-| Deal detail shows backlog reason/priority/follow-up + Promote | **Done** |
-| Move to backlog hides deal from deals list (`includeBacklogged=false`) | **Done** (existing list filter) |
+**Removed in v1.4:** Backlog tab, `BacklogItem`, `isBacklogged`, supplier item status enum, procurement rollup.
 
 ---
 
-## 4. Supplier ↔ Deal ↔ Deliveries (§2.3, §2.4, §4.3, §4.4)
+## 3. Supplier pipeline ↔ Deals ↔ Products
 
-| Item | Status |
-|------|--------|
-| Customer PO vs supplier PO separation in `serializeDeal` | **Done** — `poNumber` = customer only; `supplierPoNumbers[]` separate |
-| `deriveProcurementState` on `DealDetail` | **Done** — `lib/deals/procurement.ts` |
-| Delivery risk includes supplier ETA vs `deliveryEnd` and stuck threshold | **Done** — `lib/deliveries/risk.ts` |
-| `deleteDeal` blocks when `po_issued`+ supplier items exist | **Done** |
-| `lineItemId` validated on supplier create/update | **Done** |
-| No mutation of `po_issued`+ supplier allocation fields | **Done** — API error |
-| Warnings on line-item edit when issued suppliers exist | **Done** |
-| Excel pipeline import sets `supplierMasterId` | **Done** |
-| Suggest `progress → on_delivery` when first supplier hits `on_delivery` | **Done** (API flag + UI confirm) |
+| Item | Implementation |
+|------|----------------|
+| Deal suppliers | `SupplierPipelineItem`: `supplierName` + `category` only (no line-item link, no status) |
+| Pipeline rows | `lib/suppliers/service.ts` — match supplier `category` to line-item `product.category` |
+| Unit cost | `ProductMaster.costPrice` (averaged via `unitCostSampleCount`) |
+| GPM | `amount - (unitCost × qty)`; GPM % = GPM / amount |
+| Customer PO vs supplier PO | `Deal.poNumber` customer only; `supplierPoNumbers[]` from pipeline items |
 
 ---
 
-## 5. Atomic `dealTotal` (§2.6)
+## 4. Deliveries tab
 
-`recalculateDealTotal` runs **inside** the same `$transaction` as line-item create/update/delete (`applyDealTotalInTransaction` in `lib/deals/detail-service.ts`).
-
-**Status:** Done.
-
----
-
-## 6. Implementation rules (for agents)
-
-1. Never set `Deal.isBacklogged` outside `lib/backlog/service.ts`.
-2. Never fall back customer `poNumber` from supplier POs in serialization.
-3. Never silently change `progress` on supplier status change — suggest only.
-4. Never delete deals with issued supplier POs without explicit product decision to cascade.
-5. Recompute `dealTotal` inside line-item transactions.
-6. Cross-tab reads use `dealId` joins.
+| Item | Rule |
+|------|------|
+| Source | PO Received deals with `expectedDeliveryDate`, not yet `delivered` |
+| Fields shown | Company, PIC, location, delivery status, ETA, line items, suppliers |
+| Edit location | Deals tab (deliveries is read-only projection) |
 
 ---
 
-## 7. Acceptance checks
+## 5. Atomic `dealTotal`
 
-Run: `npm run verify:integration`
-
-| Check | Verification |
-|-------|--------------|
-| Deal at `order_received`+ with `deliveryEnd` on Deliveries | Manual / deliveries API |
-| Backlog move hides from Deals; promote reverses | Deal list `includeBacklogged=false` |
-| Line item edit updates `dealTotal` atomically | Transaction in detail-service |
-| All suppliers `delivered` → `procurementState: complete` | `verify-tab-integration.ts` |
-| Supplier ETA > `deliveryEnd` → delivery risk | `verify-tab-integration.ts` |
-| Delete deal with `po_issued` supplier → blocked | API returns 400 |
-| Customer PO never from supplier PO | `serializeDeal.poNumber` source |
-| Cross-tab lookups use `dealId` | Schema + service audit |
+`applyDealTotalInTransaction` runs **inside** the same `$transaction` as line-item create/update/delete (`lib/deals/detail-service.ts`).
 
 ---
 
-## 8. Operations tabs — redundancy map
+## 6. Shared operations helpers
 
-| Redundancy (before) | Resolution |
-|---------------------|------------|
-| Supplier status counts duplicated on Dashboard + Supplier Pipeline | Shared `getSupplierStatusCounts()` in `lib/operations/shared.ts` |
-| Stuck-supplier threshold hardcoded in 4 services | Single `getStuckCutoffDate()` + `DEFAULT_SUPPLIER_STUCK_DAYS` |
-| Upcoming deliveries queried separately on Dashboard vs Deliveries tab | Dashboard uses `listUpcomingDeliveries(14)` |
-| Nav delivery badge used separate count queries | Badge uses same delivery window summary |
-| Operations tabs showed isolated columns (no deal progress on suppliers, no suppliers on backlog) | Cross-dataset columns + `OperationsCrossNav` on all three pages |
-| Backlogged deals could appear on Deliveries | Deliveries list excludes `isBacklogged` deals |
-
-Each Operations tab is a **filtered projection** of the deal aggregate; enriched columns link back to Deals, Backlog, Supplier Pipeline, and Deliveries via `dealId` and cross-nav.
+`lib/operations/shared.ts` — supplier pipeline row counts, active delivery deal counts.
 
 ---
 
-## 9. Deferred (out of scope)
+## 7. Verification
 
-- SQLite DB trigger for `isBacklogged` (app invariant sufficient for v1)
-- Full supplier status FSM + auto-date capture
-- Bulk move-to-backlog from deals list
-- Edit backlog row API (reason/priority without promote/remove)
+```bash
+npm run verify:integration
+```
+
+Checks: 4-stage progress labels, ETA calculation, overdue/today labels.
+
+---
+
+## 8. Redundancy map (Operations tabs)
+
+| Before (v1.3) | After (v1.4) |
+|---------------|--------------|
+| Backlog + deals progress overlap | Removed backlog; use `no_response` + `lostReason` |
+| Supplier status on deal + pipeline | Category-only supplier allocation; progress on deal only |
+| Procurement state derived field | Removed; delivery status on deal |
+| Deliveries from `deliveryEnd` + supplier risk | Deliveries from `expectedDeliveryDate` + deal fields |
+
+---
+
+## 9. Do not
+
+1. Reintroduce `isBacklogged` or a separate backlog write path.
+2. Store supplier procurement status on `SupplierPipelineItem` — use deal `customerDeliveryStatus` for customer-facing delivery.
+3. Match supplier pipeline rows by company name — always `dealId`.
+4. Mix customer PO and supplier PO in `serializeDeal`.

@@ -1,28 +1,24 @@
 ---
-description: Keep Deals, Backlog, and Supplier tabs consistent (state, totals, links, transitions)
+description: Keep Deals, Supplier Pipeline, and Deliveries tabs consistent (state, totals, links)
 globs:
   - lib/deals/**
-  - lib/backlog/**
   - lib/suppliers/**
   - lib/deliveries/**
+  - lib/products/**
   - app/api/deals/**
-  - app/api/backlog/**
   - app/api/suppliers/**
   - components/deals/**
-  - components/backlog/**
   - components/suppliers/**
   - components/deliveries/**
 alwaysApply: false
 ---
 
-# Deals · Backlog · Supplier — cross-tab consistency
+# Deals · Supplier Pipeline · Deliveries — cross-tab consistency
 
-- The three tabs are projections of the Deal aggregate. Backlog and Supplier annotate a deal; they never own commercial fields. Read shared fields by dealId join, never copy them or match on company name strings.
-- There is **no `Deal.status` field**. Workflow uses `progress` only: `inquiry`, `quote`, `order_received`, `on_delivery`, `delivered`, `lost`. Use `CLOSED_DEAL_PROGRESS`, `WON_DEAL_PROGRESS`, and `ACTIVE_PIPELINE_PROGRESS` from `lib/deals/constants.ts` for open/won/closed semantics.
-- Backlog membership: the active `BacklogItem` (`resolvedAt` null) is the truth; `Deal.isBacklogged` is a cache written **only** in `lib/backlog/service.ts` in the same transaction as the `BacklogItem`. Never set `isBacklogged` elsewhere (seed excepted).
-- On supplier-status change, roll procurement state up to the deal as a **derived** signal (`lib/deals/procurement.ts`). Never overwrite user-set `progress` silently — suggest only.
-- Deliveries risk must consider supplier `expectedDeliveryDate` vs `deal.deliveryEnd`, not `deliveryEnd` alone.
-- Never mutate a `SupplierPipelineItem` at `po_issued` or later in response to an upstream deal/line-item edit. Surface a warning instead.
+- The tabs are projections of the Deal aggregate. Supplier allocations and delivery fields annotate a deal; they never own commercial fields. Read shared fields by `dealId` join, never copy them or match on company name strings.
+- There is **no `Deal.status` field**. Workflow uses `progress` only: `inquiry`, `quote`, `po_received`, `no_response`. Use `CLOSED_DEAL_PROGRESS`, `WON_DEAL_PROGRESS`, and `ACTIVE_PIPELINE_PROGRESS` from `lib/deals/constants.ts`.
+- **Customer delivery** is separate from deal progress: `customerDeliveryStatus` (`waiting_for_warehouse`, `preparing_item`, `on_delivery`, `delivered`) plus `expectedDeliveryDate` and computed ETA. Edited on the Deals tab for PO Received deals.
+- **Supplier allocations** on a deal are `supplierName` + `category` only. Supplier Pipeline matches categories to line items and rolls up GPM using `ProductMaster.costPrice`.
+- **No backlog** — do not reintroduce `BacklogItem`, `isBacklogged`, or `/backlog` routes.
 - Recompute `dealTotal` inside the same `$transaction` as any line-item mutation.
-- `deleteDeal` must block or explicitly handle linked supplier items at `po_issued`+; never leave `dealId=null` orphans on the Supplier tab.
-- `Deal.poNumber` is the **customer** PO; `SupplierPipelineItem.poNumber` is **our** PO to a supplier. Keep them distinct; do not fall back one to the other in `serializeDeal`.
+- `Deal.poNumber` is the **customer** PO; `SupplierPipelineItem.poNumber` is **our** PO to a supplier. Keep them distinct in `serializeDeal`.

@@ -2,6 +2,53 @@
 
 Cross-tab consistency rules: [TAB_INTEGRATION.md](./TAB_INTEGRATION.md).
 
+> **v1.4 update:** Backlog removed. Deal progress is 4 stages. Customer delivery is `customerDeliveryStatus` + `expectedDeliveryDate`. Supplier pipeline items use `category` only. See `prisma/schema.prisma` for the source of truth; sections below may reference legacy fields from earlier phases.
+
+## Current enums (v1.4)
+
+### `DealProgress`
+
+| Value | Label |
+|-------|-------|
+| `inquiry` | Inquiry |
+| `quote` | Quote |
+| `po_received` | PO Received |
+| `no_response` | No Response |
+
+### `CustomerDeliveryStatus`
+
+| Value | Label |
+|-------|-------|
+| `waiting_for_warehouse` | Waiting for Warehouse |
+| `preparing_item` | Preparing Item |
+| `on_delivery` | On Delivery |
+| `delivered` | Delivered |
+
+### Key `Deal` date fields
+
+| Field | Purpose |
+|-------|---------|
+| `inquiryDate` | When inquiry started |
+| `poDate` | When customer PO received |
+| `expectedDeliveryDate` | Customer delivery target; drives ETA and Deliveries tab |
+
+### `SupplierPipelineItem` (simplified)
+
+| Field | Purpose |
+|-------|---------|
+| `supplierName` | Supplier company |
+| `category` | Category of items this supplier supplies on the deal |
+| `poNumber` | Optional PO issued to supplier |
+
+### `ProductMaster` cost
+
+| Field | Purpose |
+|-------|---------|
+| `costPrice` | Averaged unit cost (edited in Products master) |
+| `unitCostSampleCount` | Number of samples in rolling average |
+
+---
+
 ## 1. Entity Relationship Diagram
 
 ```mermaid

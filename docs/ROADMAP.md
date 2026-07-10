@@ -262,21 +262,24 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 - [x] Backlog ↔ deals sync (activity logging, Excel import fix, table badge)
 - [x] Delete saved views
 
-#### Tab Integration — Deals · Backlog · Supplier (v1.3.1)
+#### Deal Workflow Simplification (v1.4)
 
-**Status:** ✅ **Complete** (shipped on branch `cursor/tab-integration-6cae`, PR #10)
+**Status:** ✅ **Complete** (branch `cursor/deal-workflow-simplify-6cae`, PR #11)
 
-- [x] Cursor rule + [TAB_INTEGRATION.md](TAB_INTEGRATION.md) guide
-- [x] Single backlog write path (`upsertBacklogForDeal`) + `assertBacklogConsistency`
-- [x] Excel backlog import via backlog service (no direct `isBacklogged` writes)
-- [x] Atomic `dealTotal` inside line-item transactions
-- [x] Customer PO vs supplier PO separation in serialization and Excel export
-- [x] Derived `procurementState` on deal detail
-- [x] Supplier-aware delivery risk (ETA after deadline, stuck >7 days)
-- [x] `deleteDeal` blocked when `po_issued`+ supplier items exist
-- [x] Supplier `lineItemId` validation; guardrails on `po_issued`+ edits
-- [x] Promote / progress suggestions when supplier status advances
-- [x] `npm run verify:integration` acceptance script
+- [x] Progress reduced to 4 stages: Inquiry, Quote, PO Received, No Response
+- [x] Customer `deliveryStatus` + `expectedDeliveryDate` + auto ETA on deals
+- [x] Inquiry Date / PO Date; removed next-action note
+- [x] Deal suppliers: category-only (removed linked line item + supplier status)
+- [x] Supplier Pipeline rewrite with GPM columns from Products unit cost
+- [x] Deliveries tab linked to deal fields (PIC, location, items, ETA)
+- [x] **Removed Backlog** tab, model, APIs, and nav
+- [x] Schema migration `20260710100000_deal_workflow_simplify`
+- [x] Updated `verify:integration` for progress + ETA checks
+
+#### Tab Integration — Deals · Backlog · Supplier (v1.3.1) — superseded
+
+> v1.3.1 backlog/procurement integration was replaced by v1.4 workflow simplification. Historical notes retained in git history; see [TAB_INTEGRATION.md](TAB_INTEGRATION.md) for current rules.
+
 
 #### Export Enhancements
 - [x] PDF analytics snapshot export

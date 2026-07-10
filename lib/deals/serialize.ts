@@ -2,6 +2,7 @@ import type {
   Deal,
   DealActivity,
   DealLineItem,
+  ProductMaster,
   SupplierPipelineItem,
 } from "@prisma/client";
 
@@ -33,19 +34,19 @@ function sumLineMetric(
   return lineItems.reduce((sum, item) => sum + Number(item[field]), 0);
 }
 
-function resolvePoNumber(
-  deal: Pick<Deal, "poNumber">,
+function collectSupplierPoNumbers(
   supplierItems: Pick<SupplierPipelineItem, "poNumber">[],
-) {
-  if (deal.poNumber?.trim()) return deal.poNumber.trim();
-  const supplierPo = supplierItems.find((item) => item.poNumber?.trim());
-  return supplierPo?.poNumber?.trim() ?? null;
+): string[] {
+  return supplierItems
+    .map((item) => item.poNumber?.trim())
+    .filter((po): po is string => Boolean(po));
 }
 
 export function serializeDeal(
   deal: Deal,
   extras?: {
-    lineItems?: Pick<DealLineItem, "qty" | "amount" | "totalAmount">[];
+    lineItems?: (Pick<DealLineItem, "qty" | "amount" | "totalAmount"> &
+      Partial<Pick<DealLineItem, "id" | "unitPrice" | "brand" | "itemName">>)[];
     supplierItems?: Pick<SupplierPipelineItem, "poNumber">[];
   },
 ): DealListItem {
@@ -55,6 +56,15 @@ export function serializeDeal(
   const amount = sumLineMetric(lineItems, "amount");
   const totalAmount =
     lineItems.length > 0 ? sumLineMetric(lineItems, "totalAmount") : Number(deal.dealTotal);
+
+  const lineItemSummaries = lineItems.map((item) => ({
+    id: item.id ?? null,
+    brand: item.brand ?? deal.brand ?? "General",
+    itemName: item.itemName ?? "Item",
+    qty: Number(item.qty),
+    amount: Number(item.amount),
+    totalAmount: Number(item.totalAmount),
+  }));
 
   return {
     id: deal.id,
@@ -66,20 +76,22 @@ export function serializeDeal(
     inquiry: deal.inquiry,
     brand: deal.brand,
     progress: deal.progress,
-    status: deal.status,
     wonDate: toIsoDate(deal.wonDate),
     lostReason: deal.lostReason,
     deliveryStart: toIsoDate(deal.deliveryStart),
     deliveryEnd: toIsoDate(deal.deliveryEnd),
     deliveryNotes: deal.deliveryNotes,
     dealTotal: Number(deal.dealTotal),
-    poNumber: resolvePoNumber(deal, supplierItems),
+    poNumber: deal.poNumber?.trim() || null,
+    supplierPoNumbers: collectSupplierPoNumbers(supplierItems),
     qty,
     amount,
     totalAmount,
+    lineItemCount: lineItems.length,
+    primaryLineItemId: lineItems[0]?.id ?? null,
+    lineItems: lineItemSummaries,
     deliveryStatus: getDeliveryStatusLabel({
       progress: deal.progress,
-      status: deal.status,
       deliveryEnd: deal.deliveryEnd,
     }),
     currency: deal.currency,
@@ -93,10 +105,15 @@ export function serializeDeal(
   };
 }
 
-export function serializeLineItem(item: DealLineItem): LineItemDto {
+export function serializeLineItem(
+  item: DealLineItem & { product?: ProductMaster | null },
+): LineItemDto {
   return {
     id: item.id,
     dealId: item.dealId,
+    productId: item.productId,
+    sku: item.product?.sku ?? null,
+    category: item.product?.category ?? null,
     brand: item.brand,
     itemName: item.itemName,
     qty: Number(item.qty),
@@ -118,6 +135,8 @@ export function serializeSupplierItem(
   return {
     id: item.id,
     dealId: item.dealId,
+    supplierMasterId: item.supplierMasterId,
+    lineItemId: item.lineItemId,
     supplierName: item.supplierName,
     itemDescription: item.itemDescription,
     status: item.status,

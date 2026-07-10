@@ -1,5 +1,7 @@
-import type { BacklogPriority, BacklogReason } from "@prisma/client";
+import type { BacklogPriority, BacklogReason, Prisma } from "@prisma/client";
 
+import { assertBacklogConsistency } from "@/lib/backlog/consistency";
+import { deriveProcurementState } from "@/lib/deals/procurement";
 import prisma from "@/lib/prisma";
 
 export async function listBacklogItems() {
@@ -16,6 +18,9 @@ export async function listBacklogItems() {
           progress: true,
           dealTotal: true,
           currency: true,
+          deliveryEnd: true,
+          isBacklogged: true,
+          supplierItems: { select: { status: true } },
         },
       },
     },
@@ -23,46 +28,59 @@ export async function listBacklogItems() {
 
   const now = Date.now();
 
-  return items.map((item) => ({
-    id: item.id,
-    dealId: item.dealId,
-    reason: item.reason,
-    priority: item.priority,
-    notes: item.notes,
-    followUpDate: item.followUpDate?.toISOString() ?? null,
-    owner: item.owner,
-    createdAt: item.createdAt.toISOString(),
-    daysInBacklog: Math.floor(
-      (now - item.createdAt.getTime()) / (24 * 60 * 60 * 1000),
-    ),
-    deal: {
-      ...item.deal,
-      dealTotal: Number(item.deal.dealTotal),
-    },
-  }));
+  return items.map((item) => {
+    const { supplierItems, deliveryEnd, dealTotal, ...dealFields } = item.deal;
+    return {
+      id: item.id,
+      dealId: item.dealId,
+      reason: item.reason,
+      priority: item.priority,
+      notes: item.notes,
+      followUpDate: item.followUpDate?.toISOString() ?? null,
+      owner: item.owner,
+      createdAt: item.createdAt.toISOString(),
+      daysInBacklog: Math.floor(
+        (now - item.createdAt.getTime()) / (24 * 60 * 60 * 1000),
+      ),
+      deal: {
+        ...dealFields,
+        dealTotal: Number(dealTotal),
+        deliveryEnd: deliveryEnd?.toISOString() ?? null,
+        procurementState: deriveProcurementState(supplierItems),
+        waitingSupplierCount: supplierItems.filter(
+          (s) => s.status === "waiting_quote",
+        ).length,
+      },
+    };
+  });
 }
 
-export async function addToBacklog(input: {
+type BacklogUpsertInput = {
   dealId: string;
   reason: BacklogReason;
   priority: BacklogPriority;
-  notes?: string;
-  followUpDate?: string;
-  owner?: string;
-}) {
-  const deal = await prisma.deal.findUnique({ where: { id: input.dealId } });
-  if (!deal) {
-    return { success: false as const, errors: { general: "Deal not found" } };
-  }
+  notes?: string | null;
+  followUpDate?: string | Date | null;
+  owner?: string | null;
+};
 
-  const existing = await prisma.backlogItem.findUnique({
-    where: { dealId: input.dealId },
-  });
-  if (existing && !existing.resolvedAt) {
-    return { success: false as const, errors: { general: "Deal already in backlog" } };
-  }
+/** Single write path for backlog membership — sets isBacklogged in the same transaction. */
+export async function upsertBacklogForDeal(
+  input: BacklogUpsertInput,
+  options?: { tx?: Prisma.TransactionClient; logActivity?: boolean },
+) {
+  const run = async (tx: Prisma.TransactionClient) => {
+    const existing = await tx.backlogItem.findUnique({
+      where: { dealId: input.dealId },
+    });
 
-  await prisma.$transaction(async (tx) => {
+    const followUpDate =
+      input.followUpDate === undefined || input.followUpDate === null
+        ? null
+        : input.followUpDate instanceof Date
+          ? input.followUpDate
+          : new Date(input.followUpDate);
+
     if (existing) {
       await tx.backlogItem.update({
         where: { id: existing.id },
@@ -70,7 +88,7 @@ export async function addToBacklog(input: {
           reason: input.reason,
           priority: input.priority,
           notes: input.notes ?? null,
-          followUpDate: input.followUpDate ? new Date(input.followUpDate) : null,
+          followUpDate,
           owner: input.owner ?? null,
           resolvedAt: null,
           createdAt: new Date(),
@@ -83,17 +101,52 @@ export async function addToBacklog(input: {
           reason: input.reason,
           priority: input.priority,
           notes: input.notes ?? null,
-          followUpDate: input.followUpDate ? new Date(input.followUpDate) : null,
+          followUpDate,
           owner: input.owner ?? null,
         },
       });
     }
+
     await tx.deal.update({
       where: { id: input.dealId },
       data: { isBacklogged: true },
     });
-  });
 
+    if (options?.logActivity !== false) {
+      await tx.dealActivity.create({
+        data: {
+          dealId: input.dealId,
+          actionType: "updated",
+          fieldName: "backlog",
+          newValue: "Added to backlog",
+          actor: "system",
+        },
+      });
+    }
+  };
+
+  if (options?.tx) {
+    await run(options.tx);
+  } else {
+    await prisma.$transaction(run);
+    await assertBacklogConsistency(input.dealId);
+  }
+}
+
+export async function addToBacklog(input: BacklogUpsertInput) {
+  const deal = await prisma.deal.findUnique({ where: { id: input.dealId } });
+  if (!deal) {
+    return { success: false as const, errors: { general: "Deal not found" } };
+  }
+
+  const existing = await prisma.backlogItem.findUnique({
+    where: { dealId: input.dealId },
+  });
+  if (existing && !existing.resolvedAt) {
+    return { success: false as const, errors: { general: "Deal already in backlog" } };
+  }
+
+  await upsertBacklogForDeal(input);
   return { success: true as const };
 }
 
@@ -112,9 +165,29 @@ export async function promoteFromBacklog(backlogId: string) {
       where: { id: item.dealId },
       data: { isBacklogged: false },
     });
+    await tx.dealActivity.create({
+      data: {
+        dealId: item.dealId,
+        actionType: "updated",
+        fieldName: "backlog",
+        newValue: "Promoted from backlog",
+        actor: "system",
+      },
+    });
   });
 
-  return { success: true as const };
+  await assertBacklogConsistency(item.dealId);
+  return { success: true as const, dealId: item.dealId };
+}
+
+export async function promoteFromBacklogByDealId(dealId: string) {
+  const item = await prisma.backlogItem.findFirst({
+    where: { dealId, resolvedAt: null },
+  });
+  if (!item) {
+    return { success: false as const, errors: { general: "Deal is not in backlog" } };
+  }
+  return promoteFromBacklog(item.id);
 }
 
 export async function removeBacklogItem(backlogId: string) {
@@ -129,7 +202,23 @@ export async function removeBacklogItem(backlogId: string) {
       where: { id: item.dealId },
       data: { isBacklogged: false },
     });
+    await tx.dealActivity.create({
+      data: {
+        dealId: item.dealId,
+        actionType: "updated",
+        fieldName: "backlog",
+        newValue: "Removed from backlog",
+        actor: "system",
+      },
+    });
   });
 
+  await assertBacklogConsistency(item.dealId);
   return { success: true as const };
+}
+
+export async function getActiveBacklogForDeal(dealId: string) {
+  return prisma.backlogItem.findFirst({
+    where: { dealId, resolvedAt: null },
+  });
 }

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import { DealsPage } from "@/components/deals/deals-page";
-import { DealProgress, DealStatus } from "@prisma/client";
+import { DealProgress } from "@prisma/client";
 
 import { SORTABLE_DEAL_FIELDS } from "@/lib/deals/constants";
 import { listDeals } from "@/lib/deals/service";
@@ -25,17 +25,12 @@ export default async function DealsRoute({ searchParams }: DealsRouteProps) {
   const params = await searchParams;
   const sort = getParam(params, "sort");
   const progress = getParam(params, "progress");
-  const status = getParam(params, "status");
 
   const initialData = await listDeals({
     search: getParam(params, "search"),
     progress:
       progress && Object.values(DealProgress).includes(progress as DealProgress)
         ? (progress as DealProgress)
-        : undefined,
-    status:
-      status && Object.values(DealStatus).includes(status as DealStatus)
-        ? (status as DealStatus)
         : undefined,
     sort:
       sort && SORTABLE_DEAL_FIELDS.includes(sort as SortableDealField)

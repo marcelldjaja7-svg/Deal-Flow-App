@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/shared/button";
+import { PageHeader } from "@/components/shared/page-header";
 import { Select } from "@/components/shared/select";
 import { formatCurrency } from "@/lib/format";
 
@@ -112,44 +113,43 @@ export function AnalyticsPage() {
   const velocityItems = data.pipelineVelocity.filter((r) => r.sampleSize > 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold md:text-2xl">Analytics</h1>
-          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Pipeline velocity, win/loss, backlog aging, and supplier performance.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <Select
-            label="Period"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-            options={[
-              { value: "30", label: "Last 30 days" },
-              { value: "90", label: "Last 90 days" },
-              { value: "180", label: "Last 6 months" },
-              { value: "365", label: "Last year" },
-            ]}
-          />
-          <a href={`/api/analytics/export?period=${period}&format=pdf`}>
-            <Button variant="secondary">Export PDF</Button>
-          </a>
-          <a href={`/api/analytics/export?period=${period}&format=html`}>
-            <Button variant="ghost">Export HTML</Button>
-          </a>
-        </div>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Insights"
+        title="Analytics"
+        description="Pipeline velocity, win/loss, backlog aging, and supplier performance."
+        actions={
+          <div className="flex flex-wrap items-end gap-3">
+            <Select
+              label="Period"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value)}
+              options={[
+                { value: "30", label: "Last 30 days" },
+                { value: "90", label: "Last 90 days" },
+                { value: "180", label: "Last 6 months" },
+                { value: "365", label: "Last year" },
+              ]}
+            />
+            <a href={`/api/analytics/export?period=${period}&format=pdf`}>
+              <Button variant="secondary">Export PDF</Button>
+            </a>
+            <a href={`/api/analytics/export?period=${period}&format=html`}>
+              <Button variant="ghost">Export HTML</Button>
+            </a>
+          </div>
+        }
+      />
 
       {data.bottleneck ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
+        <div className="rounded-[var(--radius-lg)] border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-[13px]">
           <strong>Bottleneck:</strong> {data.bottleneck.label} — avg{" "}
           {data.bottleneck.avgDays} days in stage
         </div>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+        <div className="surface p-5">
           <h2 className="text-base font-semibold">Pipeline Velocity</h2>
           <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
             Average days per stage (completed transitions)
@@ -173,7 +173,7 @@ export function AnalyticsPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+        <div className="surface p-5">
           <h2 className="text-base font-semibold">Open Pipeline Funnel</h2>
           <div className="mt-4">
             <BarChart
@@ -187,7 +187,7 @@ export function AnalyticsPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+        <div className="surface p-5">
           <h2 className="text-base font-semibold">Win / Loss</h2>
           <p className="mt-2 text-3xl font-semibold">{data.winLoss.winRate}%</p>
           <p className="text-sm text-[var(--color-text-secondary)]">
@@ -208,7 +208,7 @@ export function AnalyticsPage() {
           ) : null}
         </div>
 
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+        <div className="surface p-5">
           <h2 className="text-base font-semibold">Backlog Aging</h2>
           <div className="mt-4">
             <BarChart
@@ -223,7 +223,7 @@ export function AnalyticsPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">Supplier Performance Scorecard</h2>
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
@@ -269,7 +269,7 @@ export function AnalyticsPage() {
       </div>
 
       {data.stuckSuppliers.length > 0 ? (
-        <div className="rounded-xl border border-amber-200 bg-white p-5 shadow-[var(--shadow-md)]">
+        <div className="surface border-amber-200/80 bg-amber-50/50 p-5">
           <h2 className="text-base font-semibold">
             Suppliers Needing Attention (&gt;{data.stuckThresholdDays} days)
           </h2>

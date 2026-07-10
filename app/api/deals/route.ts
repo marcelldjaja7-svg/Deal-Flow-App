@@ -1,4 +1,4 @@
-import { DealProgress, DealStatus } from "@prisma/client";
+import { DealProgress } from "@prisma/client";
 import type { NextRequest } from "next/server";
 
 import { jsonError, jsonOk } from "@/lib/api-response";
@@ -15,17 +15,12 @@ function parseListQuery(request: NextRequest) {
 
   const sort = params.get("sort");
   const progress = params.get("progress");
-  const status = params.get("status");
 
   return {
     search: params.get("search") ?? undefined,
     progress:
       progress && Object.values(DealProgress).includes(progress as DealProgress)
         ? (progress as DealProgress)
-        : undefined,
-    status:
-      status && Object.values(DealStatus).includes(status as DealStatus)
-        ? (status as DealStatus)
         : undefined,
     includeBacklogged: params.get("includeBacklogged") === "true",
     sort:

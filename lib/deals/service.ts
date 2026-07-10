@@ -2,7 +2,13 @@ import type { Deal, DealProgress, Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
 
-import { DEFAULT_DEAL_SORT, SORTABLE_DEAL_FIELDS } from "./constants";
+import {
+  CLOSED_DEAL_PROGRESS,
+  DEFAULT_DEAL_SORT,
+  ISSUED_SUPPLIER_STATUSES,
+  SORTABLE_DEAL_FIELDS,
+  WON_DEAL_PROGRESS,
+} from "./constants";
 import { getDealDetail } from "./detail-service";
 import { serializeDeal } from "./serialize";
 import type {
@@ -16,25 +22,6 @@ import { validateBulkUpdateInput, validateDealInput } from "./validation";
 function toDate(value: string | null | undefined) {
   if (!value) return null;
   return new Date(value);
-}
-
-async function logActivity(
-  dealId: string,
-  actionType: "created" | "updated" | "status_change",
-  fieldName?: string,
-  oldValue?: string | null,
-  newValue?: string | null,
-) {
-  await prisma.dealActivity.create({
-    data: {
-      dealId,
-      actionType,
-      fieldName,
-      oldValue: oldValue ?? null,
-      newValue: newValue ?? null,
-      actor: "system",
-    },
-  });
 }
 
 async function handleProgressChange(
@@ -71,7 +58,7 @@ async function handleProgressChange(
 }
 
 function buildDealData(input: DealInput): Prisma.DealUncheckedCreateInput {
-  const status = input.status ?? "open";
+  const progress = input.progress ?? "inquiry";
 
   return {
     companyName: input.companyName,
@@ -81,13 +68,12 @@ function buildDealData(input: DealInput): Prisma.DealUncheckedCreateInput {
     location: input.location,
     inquiry: input.inquiry,
     brand: input.brand,
-    progress: input.progress ?? "inquiry",
-    status,
+    progress,
     wonDate:
-      status === "won"
+      WON_DEAL_PROGRESS.includes(progress)
         ? toDate(input.wonDate) ?? new Date()
         : toDate(input.wonDate),
-    lostReason: status === "lost" ? input.lostReason ?? null : input.lostReason ?? null,
+    lostReason: progress === "lost" ? input.lostReason ?? null : input.lostReason ?? null,
     deliveryStart: toDate(input.deliveryStart),
     deliveryEnd: toDate(input.deliveryEnd),
     deliveryNotes: input.deliveryNotes,
@@ -97,6 +83,7 @@ function buildDealData(input: DealInput): Prisma.DealUncheckedCreateInput {
     nextActionNote: input.nextActionNote,
     tags: input.tags ?? [],
     notes: input.notes,
+    ...(input.dealTotal !== undefined ? { dealTotal: input.dealTotal } : {}),
   };
 }
 
@@ -115,9 +102,6 @@ export async function listDeals(query: DealListQuery): Promise<DealListResponse>
   }
   if (query.progress) {
     where.progress = query.progress;
-  }
-  if (query.status) {
-    where.status = query.status;
   }
   if (query.search?.trim()) {
     const search = query.search.trim();
@@ -138,7 +122,16 @@ export async function listDeals(query: DealListQuery): Promise<DealListResponse>
       take: pageSize,
       include: {
         lineItems: {
-          select: { qty: true, amount: true, totalAmount: true },
+          orderBy: { sortOrder: "asc" },
+          select: {
+            id: true,
+            brand: true,
+            itemName: true,
+            qty: true,
+            amount: true,
+            totalAmount: true,
+            unitPrice: true,
+          },
         },
         supplierItems: {
           select: { poNumber: true },
@@ -216,7 +209,6 @@ export async function updateDeal(id: string, input: Partial<DealInput>) {
     inquiry: input.inquiry !== undefined ? input.inquiry : existing.inquiry,
     brand: input.brand !== undefined ? input.brand : existing.brand,
     progress: input.progress ?? existing.progress,
-    status: input.status ?? existing.status,
     wonDate:
       input.wonDate !== undefined
         ? input.wonDate
@@ -235,6 +227,8 @@ export async function updateDeal(id: string, input: Partial<DealInput>) {
       input.deliveryNotes !== undefined ? input.deliveryNotes : existing.deliveryNotes,
     poNumber:
       input.poNumber !== undefined ? input.poNumber : existing.poNumber,
+    dealTotal:
+      input.dealTotal !== undefined ? input.dealTotal : Number(existing.dealTotal),
     currency: input.currency ?? existing.currency,
     nextActionDate:
       input.nextActionDate !== undefined
@@ -289,6 +283,22 @@ export async function deleteDeal(id: string) {
     return { success: false as const, errors: { general: "Deal not found" } };
   }
 
+  const issuedSupplierCount = await prisma.supplierPipelineItem.count({
+    where: {
+      dealId: id,
+      status: { in: ISSUED_SUPPLIER_STATUSES },
+    },
+  });
+
+  if (issuedSupplierCount > 0) {
+    return {
+      success: false as const,
+      errors: {
+        general: "Deal has issued supplier POs. Resolve or reassign suppliers before deleting.",
+      },
+    };
+  }
+
   await prisma.deal.delete({ where: { id } });
   return { success: true as const };
 }
@@ -299,7 +309,7 @@ export async function bulkUpdateDeals(input: BulkUpdateDealsInput) {
     return { success: false as const, errors: validation.errors };
   }
 
-  const { ids, progress, status } = validation.data;
+  const { ids, progress } = validation.data;
   const deals = await prisma.deal.findMany({
     where: { id: { in: ids } },
   });
@@ -313,13 +323,11 @@ export async function bulkUpdateDeals(input: BulkUpdateDealsInput) {
 
   await prisma.$transaction(async (tx) => {
     for (const deal of deals) {
-      const updateData: Prisma.DealUpdateInput = {};
-      if (progress) updateData.progress = progress;
-      if (status) {
-        updateData.status = status;
-        if (status === "won" && !deal.wonDate) {
-          updateData.wonDate = new Date();
-        }
+      if (!progress) continue;
+
+      const updateData: Prisma.DealUpdateInput = { progress };
+      if (WON_DEAL_PROGRESS.includes(progress) && !deal.wonDate) {
+        updateData.wonDate = new Date();
       }
 
       const updated = await tx.deal.update({
@@ -327,29 +335,8 @@ export async function bulkUpdateDeals(input: BulkUpdateDealsInput) {
         data: updateData,
       });
 
-      if (progress && deal.progress !== progress) {
+      if (deal.progress !== progress) {
         await handleProgressChange(tx, deal.id, deal.progress, progress);
-      } else {
-        await tx.dealActivity.create({
-          data: {
-            dealId: deal.id,
-            actionType: "updated",
-            fieldName: progress ? "progress" : "status",
-            oldValue: progress ? deal.progress : deal.status,
-            newValue: progress ? progress : status ?? deal.status,
-            actor: "system",
-          },
-        });
-      }
-
-      if (status && deal.status !== updated.status) {
-        await logActivity(
-          deal.id,
-          "status_change",
-          "status",
-          deal.status,
-          updated.status,
-        );
       }
     }
   });
@@ -363,6 +350,8 @@ export async function bulkUpdateDeals(input: BulkUpdateDealsInput) {
     data: updatedDeals.map((deal) => serializeDeal(deal)),
   };
 }
+
+export { CLOSED_DEAL_PROGRESS, WON_DEAL_PROGRESS };
 
 export type DealService = {
   listDeals: typeof listDeals;

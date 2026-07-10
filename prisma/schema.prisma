@@ -15,18 +15,10 @@ datasource db {
 
 enum DealProgress {
   inquiry
-  quoting
-  negotiation
+  quote
   order_received
-  won
-  in_delivery
-  completed
-  lost
-}
-
-enum DealStatus {
-  open
-  won
+  on_delivery
+  delivered
   lost
 }
 
@@ -125,7 +117,6 @@ model Deal {
   inquiry         String?
   brand           String?
   progress        DealProgress @default(inquiry)
-  status          DealStatus   @default(open)
   wonDate         DateTime?    @map("won_date")
   lostReason      LostReason?  @map("lost_reason")
   deliveryStart   DateTime?    @map("delivery_start")
@@ -151,7 +142,6 @@ model Deal {
 
   @@index([companyName])
   @@index([progress])
-  @@index([status])
   @@index([deliveryEnd])
   @@index([isBacklogged])
   @@index([excelRowId])
@@ -175,8 +165,9 @@ model DealLineItem {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  deal    Deal           @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  product ProductMaster? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  deal            Deal                    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  product         ProductMaster?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  supplierItems   SupplierPipelineItem[]
 
   @@index([dealId])
   @@index([productId])
@@ -186,6 +177,8 @@ model DealLineItem {
 model SupplierPipelineItem {
   id                    String         @id @default(uuid())
   dealId                String?        @map("deal_id")
+  supplierMasterId      String?        @map("supplier_master_id")
+  lineItemId            String?        @map("line_item_id")
   supplierName          String         @map("supplier_name")
   itemDescription       String         @map("item_description")
   status                SupplierStatus @default(waiting_quote)
@@ -201,9 +194,13 @@ model SupplierPipelineItem {
   createdAt             DateTime       @default(now()) @map("created_at")
   updatedAt             DateTime       @updatedAt @map("updated_at")
 
-  deal Deal? @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  deal           Deal?           @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  supplierMaster SupplierMaster? @relation(fields: [supplierMasterId], references: [id], onDelete: SetNull)
+  lineItem       DealLineItem?   @relation(fields: [lineItemId], references: [id], onDelete: SetNull)
 
   @@index([dealId])
+  @@index([supplierMasterId])
+  @@index([lineItemId])
   @@index([status])
   @@index([supplierName])
   @@map("supplier_pipeline_items")
@@ -222,6 +219,8 @@ model SupplierMaster {
   notes        String?
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  pipelineItems SupplierPipelineItem[]
 
   @@index([companyName])
   @@map("supplier_masters")

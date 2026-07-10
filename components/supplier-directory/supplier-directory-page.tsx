@@ -1,6 +1,7 @@
 "use client";
 
 import type { SupplierStatus } from "@prisma/client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/shared/button";
@@ -28,6 +29,7 @@ type SupplierRecord = {
   deliveredCount: number;
   waitingQuotes: number;
   linkedDeals: number;
+  linkedDealIds: string[];
   poNumber: string | null;
 };
 
@@ -206,7 +208,7 @@ export function SupplierDirectoryPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-white shadow-[var(--shadow-md)]">
+      <div className="overflow-hidden surface">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
@@ -223,6 +225,7 @@ export function SupplierDirectoryPage() {
                 <th className="px-4 py-3 text-right">Orders Given</th>
                 <th className="px-4 py-3 text-right">Given Value</th>
                 <th className="px-4 py-3 text-right">Active POs</th>
+                <th className="px-4 py-3">Deals</th>
                 <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.poNumber}</th>
                 <th className="px-4 py-3">Actions</th>
               </tr>
@@ -272,6 +275,23 @@ export function SupplierDirectoryPage() {
                       {formatCurrency(item.ordersGivenValue)}
                     </td>
                     <td className="px-4 py-3 text-right">{item.activePos}</td>
+                    <td className="px-4 py-3">
+                      {item.linkedDealIds.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {item.linkedDealIds.map((dealId) => (
+                            <Link
+                              key={dealId}
+                              href={`/deals?deal=${dealId}`}
+                              className="text-[12px] text-[var(--color-accent)] hover:underline"
+                            >
+                              View
+                            </Link>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[var(--color-text-tertiary)]">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-[var(--color-text-secondary)]">
                       {item.poNumber ?? "—"}
                     </td>

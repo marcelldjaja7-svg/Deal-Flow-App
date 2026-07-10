@@ -160,7 +160,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         const json = await response.json();
         if (!cancelled) setBadges(json.data ?? json);
       } catch {
-        // Badges are optional UI enhancement
+        // optional
       }
     }
 
@@ -177,7 +177,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <aside className="flex h-full w-[var(--sidebar-width)] flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]">
-      <div className="px-4 py-5">
+      <div className="border-b border-[var(--sidebar-border)] px-4 py-4">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--sidebar-accent)] text-sm font-bold text-white">
             DF
@@ -193,7 +193,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <nav className="flex flex-1 flex-col overflow-y-auto px-2">
+      <nav className="flex flex-1 flex-col overflow-y-auto px-2 py-2">
         <NavSection items={operationsNav} badges={badges} isActive={isActive} onNavigate={onNavigate} />
         <NavSection
           title="Master Data"
@@ -210,7 +210,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           onNavigate={onNavigate}
         />
 
-        <div className="mt-auto border-t border-[var(--sidebar-border)] pt-2 pb-3">
+        <div className="mt-auto border-t border-[var(--sidebar-border)] pt-2 pb-2">
           <NavLink
             item={settingsNavItem}
             isActive={isActive(settingsNavItem.href)}

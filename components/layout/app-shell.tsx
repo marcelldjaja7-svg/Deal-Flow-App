@@ -8,7 +8,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-[var(--color-bg-secondary)]">
+    <div className="flex min-h-screen bg-[var(--color-bg-canvas)]">
       {mobileNavOpen ? (
         <button
           type="button"
@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-[52px] items-center gap-3 border-b border-[var(--color-border-subtle)] bg-[rgba(255,255,255,0.72)] px-4 backdrop-blur-xl backdrop-saturate-150 md:px-6">
+        <header className="sticky top-0 z-30 flex h-[52px] items-center gap-3 border-b border-[var(--color-border)] bg-[rgba(255,255,255,0.85)] px-4 backdrop-blur-xl backdrop-saturate-150 md:px-6">
           <button
             type="button"
             aria-label="Open navigation"
@@ -54,7 +54,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </p>
           </div>
         </header>
-        <main className="flex-1 overflow-x-hidden p-4 md:p-8 md:pt-6">{children}</main>
+        <main className="flex-1 overflow-x-hidden bg-[var(--color-bg-canvas)] p-4 md:p-8 md:pt-6">
+          {children}
+        </main>
       </div>
     </div>
   );

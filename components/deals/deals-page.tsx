@@ -10,6 +10,7 @@ import { DealForm } from "@/components/deals/deal-form";
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
 import { Modal } from "@/components/shared/modal";
+import { PageHeader } from "@/components/shared/page-header";
 import { Select } from "@/components/shared/select";
 import { ShortcutHelpModal } from "@/components/shared/shortcut-help-modal";
 import { StatusPill } from "@/components/shared/status-pill";
@@ -340,52 +341,49 @@ export function DealsPage({ initialData }: DealsPageProps) {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-            Deals
-          </h1>
-          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Track pipeline progress, totals, and delivery timelines.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-[var(--color-border-subtle)] bg-white p-1">
-            <button
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                !isKanban
-                  ? "bg-[var(--color-accent)] text-white"
-                  : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-              }`}
-              onClick={() => updateParams({ view: "table" })}
-              type="button"
-            >
-              Table
-            </button>
-            <button
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                isKanban
-                  ? "bg-[var(--color-accent)] text-white"
-                  : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-              }`}
-              onClick={() => updateParams({ view: "kanban" })}
-              type="button"
-            >
-              Kanban
-            </button>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Pipeline"
+        title="Deals"
+        description="Track pipeline progress, totals, and delivery timelines."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-primary)] p-1 shadow-sm">
+              <button
+                className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-[13px] font-medium transition-all ${
+                  !isKanban
+                    ? "bg-[var(--color-accent)] text-white shadow-sm"
+                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                }`}
+                onClick={() => updateParams({ view: "table" })}
+                type="button"
+              >
+                Table
+              </button>
+              <button
+                className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-[13px] font-medium transition-all ${
+                  isKanban
+                    ? "bg-[var(--color-accent)] text-white shadow-sm"
+                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                }`}
+                onClick={() => updateParams({ view: "kanban" })}
+                type="button"
+              >
+                Kanban
+              </button>
+            </div>
+            <Button onClick={openCreateModal}>+ New Deal</Button>
           </div>
-          <Button onClick={openCreateModal}>+ New Deal</Button>
-        </div>
-      </div>
+        }
+      />
 
       {message ? (
-        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-3 text-sm text-[var(--color-text-primary)] shadow-[var(--shadow-md)]">
+        <div className="surface-flat px-4 py-3 text-[13px] text-[var(--color-text-primary)]">
           {message}
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+      <div className="surface p-4">
         {savedViews.length > 0 ? (
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-[var(--color-text-tertiary)]">
@@ -496,7 +494,7 @@ export function DealsPage({ initialData }: DealsPageProps) {
         ) : null}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-white shadow-[var(--shadow-md)]">
+      <div className="surface overflow-hidden">
         {isKanban ? (
           <div className="p-4">
             {isLoading ? (
@@ -526,8 +524,8 @@ export function DealsPage({ initialData }: DealsPageProps) {
         ) : (
           <>
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
+          <table className="data-table">
+            <thead>
               <tr>
                 <th className="px-4 py-3">
                   <input

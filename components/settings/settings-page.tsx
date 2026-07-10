@@ -8,6 +8,7 @@ import { ExcelImportWizard } from "@/components/settings/excel-import-wizard";
 import { NotificationLogPanel } from "@/components/settings/notification-log-panel";
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
+import { PageHeader } from "@/components/shared/page-header";
 
 type NotificationSettings = {
   emailEnabled: boolean;
@@ -177,24 +178,19 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-[var(--color-text-primary)] md:text-2xl">
-          Settings
-        </h1>
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Manage data import/export, email reports, and preferences.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Configuration"
+        title="Settings"
+        description="Manage data import/export, email reports, cloud sync, and preferences."
+      />
 
       {message ? (
-        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-3 text-sm">
-          {message}
-        </div>
+        <div className="surface-flat px-4 py-3 text-[13px]">{message}</div>
       ) : null}
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
-        <h2 className="text-base font-semibold">Email Reports</h2>
+      <div className="surface p-5">
+        <h2 className="text-title text-base">Email Reports</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Send the pipeline report with customer and supplier information to your inbox.
         </p>
@@ -257,7 +253,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">Notification Log</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Recent email and scheduled summary deliveries.
@@ -267,7 +263,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">WhatsApp Summary</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Send a plain-text pipeline summary via Twilio WhatsApp.
@@ -310,7 +306,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">Cloud Excel Sync</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Connect a OneDrive or SharePoint workbook for two-way sync with conflict resolution.
@@ -320,7 +316,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">Excel Import / Export</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Upload a workbook with one or more sheets to import deals, customers, suppliers,
@@ -403,7 +399,7 @@ export function SettingsPage() {
         ) : null}
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">Local & Mobile Access</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Run <code>npm run dev</code> on your laptop, then open the app from your phone on the
@@ -415,7 +411,7 @@ export function SettingsPage() {
         </p>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+      <div className="surface p-5">
         <h2 className="text-base font-semibold">General</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Currency: USD · Timezone: UTC · Date format: MMM D, YYYY

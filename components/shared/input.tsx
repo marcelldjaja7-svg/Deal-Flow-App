@@ -13,17 +13,17 @@ export function Input({ label, error, className = "", id, ...props }: InputProps
       {label ? (
         <label
           htmlFor={inputId}
-          className="block text-[13px] font-medium text-[var(--color-text-secondary)]"
+          className="block text-[12px] font-medium tracking-wide text-[var(--color-text-secondary)]"
         >
           {label}
         </label>
       ) : null}
       <input
         id={inputId}
-        className={`h-9 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)] outline-none transition-shadow placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-accent)] focus:ring-3 focus:ring-[rgba(0,113,227,0.2)] ${className}`}
+        className={`h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-primary)] px-3 text-[13px] text-[var(--color-text-primary)] outline-none transition-all placeholder:text-[var(--color-text-tertiary)] focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-muted)] ${className}`}
         {...props}
       />
-      {error ? <p className="text-xs text-[var(--color-danger)]">{error}</p> : null}
+      {error ? <p className="text-[12px] text-[var(--color-danger)]">{error}</p> : null}
     </div>
   );
 }

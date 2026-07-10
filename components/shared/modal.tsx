@@ -35,30 +35,27 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button
         aria-label="Close dialog"
-        className="absolute inset-0 bg-black/40"
+        className="absolute inset-0 bg-black/45 backdrop-blur-sm"
         onClick={onClose}
         type="button"
       />
       <div
-        className="relative z-10 w-full max-w-2xl rounded-xl bg-white shadow-[var(--shadow-lg)]"
+        className="relative z-10 w-full max-w-2xl overflow-hidden rounded-[var(--radius-xl)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-primary)] shadow-[var(--shadow-lg)]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
       >
-        <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] px-5 py-4">
-          <h2
-            id="modal-title"
-            className="text-base font-semibold text-[var(--color-text-primary)]"
-          >
+        <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] px-6 py-4">
+          <h2 id="modal-title" className="text-title text-base">
             {title}
           </h2>
           <Button variant="ghost" size="sm" onClick={onClose} type="button">
             Close
           </Button>
         </div>
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
+        <div className="max-h-[70vh] overflow-y-auto px-6 py-5">{children}</div>
         {footer ? (
-          <div className="flex justify-end gap-2 border-t border-[var(--color-border-subtle)] px-5 py-4">
+          <div className="flex justify-end gap-2 border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] px-6 py-4">
             {footer}
           </div>
         ) : null}

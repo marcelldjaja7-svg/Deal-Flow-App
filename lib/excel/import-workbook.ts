@@ -5,16 +5,33 @@ import {
   emptyResult,
   findSheet,
   getRowValue,
-  mapBacklogPriority,
-  mapBacklogReason,
-  mapDealStatus,
+  mapCustomerDeliveryStatus,
   mapProgress,
-  mapSupplierStatus,
   mergeResults,
   parseDate,
   parseNumber,
   type SheetImportResult,
 } from "@/lib/excel/import-helpers";
+import { mapRowWithMapping } from "@/lib/excel/preview";
+import { findOrCreateProduct } from "@/lib/products/service";
+import { findOrCreateSupplier } from "@/lib/supplier-masters/service";
+
+export type ImportWorkbookOptions = {
+  dealsMapping?: Record<string, string>;
+};
+
+function resolveField(
+  row: Record<string, string>,
+  mapping: Record<string, string> | undefined,
+  field: string,
+  aliases: string[],
+): string {
+  if (mapping && Object.keys(mapping).length > 0) {
+    const mapped = mapRowWithMapping(row, mapping);
+    if (mapped[field]) return mapped[field];
+  }
+  return getRowValue(row, aliases);
+}
 
 export type WorkbookImportSummary = {
   deals: SheetImportResult;
@@ -22,7 +39,6 @@ export type WorkbookImportSummary = {
   customers: SheetImportResult;
   suppliers: SheetImportResult;
   supplierPipeline: SheetImportResult;
-  backlog: SheetImportResult;
   deliveries: SheetImportResult;
   products: SheetImportResult;
   sheetsFound: string[];
@@ -43,13 +59,17 @@ async function findDealByCompany(companyName: string) {
 async function importDealsSheet(
   rows: Record<string, string>[],
   sheetName: string,
+  columnMapping?: Record<string, string>,
 ): Promise<SheetImportResult> {
   const result = emptyResult();
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const companyName = getRowValue(row, ["Company Name", "Company"]);
-    const pic = getRowValue(row, ["PIC", "Contact Name"]);
+    const companyName = resolveField(row, columnMapping, "companyName", [
+      "Company Name",
+      "Company",
+    ]);
+    const pic = resolveField(row, columnMapping, "pic", ["PIC", "Contact Name"]);
 
     if (!companyName || !pic) {
       result.errors.push({
@@ -61,31 +81,56 @@ async function importDealsSheet(
     }
 
     const excelRowId =
-      getRowValue(row, ["Row ID", "Excel Row ID"]) || `deals-row-${i + 2}`;
+      resolveField(row, columnMapping, "excelRowId", ["Row ID", "Excel Row ID"]) ||
+      `deals-row-${i + 2}`;
     const progress = mapProgress(
-      getRowValue(row, ["Progress", "Stage"]) ||
-        getRowValue(row, ["Deal Status"]) ||
+      resolveField(row, columnMapping, "progress", ["Progress", "Stage"]) ||
+        resolveField(row, columnMapping, "status", ["Deal Status", "Status", "Outcome"]) ||
         "inquiry",
     );
-    const statusValue = getRowValue(row, ["Status", "Outcome"]);
-    const status = statusValue ? mapDealStatus(statusValue) : "open";
 
     const data = {
       companyName,
       pic,
-      contactTel: getRowValue(row, ["Contact Tel", "Phone"]) || null,
-      contactEmail: getRowValue(row, ["Contact Email", "Email"]) || null,
+      contactTel:
+        resolveField(row, columnMapping, "contactTel", ["Contact Tel", "Phone"]) ||
+        null,
+      contactEmail:
+        resolveField(row, columnMapping, "contactEmail", [
+          "Contact Email",
+          "Email",
+        ]) || null,
       location:
-        getRowValue(row, ["Project Location", "Location", "Address"]) || null,
-      inquiry: getRowValue(row, ["Inquiry", "RFQ"]) || null,
-      brand: getRowValue(row, ["Brand"]) || null,
+        resolveField(row, columnMapping, "location", [
+          "Project Location",
+          "Location",
+          "Address",
+        ]) || null,
+      inquiry: resolveField(row, columnMapping, "inquiry", ["Inquiry", "RFQ"]) || null,
+      brand: resolveField(row, columnMapping, "brand", ["Brand"]) || null,
       progress,
-      status,
-      poNumber: getRowValue(row, ["PO Number", "PO#"]) || null,
-      deliveryNotes: getRowValue(row, ["Delivery Notes"]) || null,
-      deliveryStart: parseDate(getRowValue(row, ["Delivery Start"])),
-      deliveryEnd: parseDate(
-        getRowValue(row, ["Delivery End", "Delivery Date"]),
+      poNumber:
+        resolveField(row, columnMapping, "poNumber", ["PO Number", "PO#"]) || null,
+      deliveryNotes:
+        resolveField(row, columnMapping, "deliveryNotes", ["Delivery Notes"]) || null,
+      inquiryDate: parseDate(
+        resolveField(row, columnMapping, "inquiryDate", [
+          "Inquiry Date",
+          "Next Action Date",
+        ]),
+      ),
+      poDate: parseDate(resolveField(row, columnMapping, "poDate", ["PO Date"])),
+      expectedDeliveryDate: parseDate(
+        resolveField(row, columnMapping, "expectedDeliveryDate", [
+          "Expected Delivery Date",
+          "Delivery End",
+          "Delivery Date",
+        ]),
+      ),
+      customerDeliveryStatus: mapCustomerDeliveryStatus(
+        resolveField(row, columnMapping, "customerDeliveryStatus", [
+          "Delivery Status",
+        ]) || "",
       ),
       excelRowId,
     };
@@ -162,11 +207,23 @@ async function importLineItemsSheet(
     const total =
       parseNumber(getRowValue(row, ["Total", "Total Amount"])) ?? amount;
     const sku = getRowValue(row, ["SKU", "Product SKU"]);
+    const category = getRowValue(row, ["Category"]) || null;
 
     let productId: string | null = null;
     if (sku) {
       const product = await prisma.productMaster.findUnique({ where: { sku } });
       productId = product?.id ?? null;
+    }
+
+    if (!productId) {
+      productId = await findOrCreateProduct({
+        name: itemName,
+        brand,
+        unitPrice,
+        currency: deal.currency,
+        sku: sku || null,
+        category,
+      });
     }
 
     try {
@@ -248,7 +305,6 @@ async function importCustomersSheet(
           data: {
             ...data,
             progress: "inquiry",
-            status: "open",
             excelRowId: `customer-row-${i + 2}`,
             activities: { create: [{ actionType: "created", actor: "import" }] },
             stageHistory: {
@@ -301,9 +357,6 @@ async function importSuppliersSheet(
       location: getRowValue(row, ["Location", "Project Location"]) || null,
       inquiry: getRowValue(row, ["Inquiry", "Products"]) || null,
       brand: getRowValue(row, ["Brand"]) || null,
-      progress: mapSupplierStatus(
-        getRowValue(row, ["Status", "Progress"]) || "waiting_quote",
-      ),
       notes: getRowValue(row, ["Notes"]) || null,
     };
 
@@ -343,18 +396,19 @@ async function importSupplierPipelineSheet(
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const supplierName = getRowValue(row, ["Supplier", "Supplier Name"]);
-    const itemDescription = getRowValue(row, [
+    const category = getRowValue(row, [
+      "Category",
       "Item",
       "Item Description",
       "Description",
     ]);
     const companyName = getRowValue(row, ["Company Name", "Deal", "Customer"]);
 
-    if (!supplierName || !itemDescription) {
+    if (!supplierName || !category) {
       result.errors.push({
         row: i + 2,
         sheet: sheetName,
-        message: "Supplier and Item Description are required",
+        message: "Supplier and Category are required",
       });
       continue;
     }
@@ -367,96 +421,26 @@ async function importSupplierPipelineSheet(
 
     const data = {
       supplierName,
-      itemDescription,
+      category,
       dealId,
-      status: mapSupplierStatus(getRowValue(row, ["Status"]) || "waiting_quote"),
       poNumber: getRowValue(row, ["PO Number", "PO#"]) || null,
-      qty: parseNumber(getRowValue(row, ["Qty", "Quantity"])),
-      amount: parseNumber(getRowValue(row, ["Amount", "Value"])),
-      expectedDeliveryDate: parseDate(
-        getRowValue(row, ["Expected Delivery", "Delivery Date"]),
-      ),
       notes: getRowValue(row, ["Notes"]) || null,
     };
 
     try {
-      await prisma.supplierPipelineItem.create({ data });
+      const supplierMasterId = await findOrCreateSupplier({
+        companyName: supplierName,
+      });
+
+      await prisma.supplierPipelineItem.create({
+        data: { ...data, supplierMasterId },
+      });
       result.created++;
     } catch {
       result.errors.push({
         row: i + 2,
         sheet: sheetName,
         message: "Failed to import pipeline item",
-      });
-    }
-  }
-
-  return result;
-}
-
-async function importBacklogSheet(
-  rows: Record<string, string>[],
-  sheetName: string,
-): Promise<SheetImportResult> {
-  const result = emptyResult();
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    const companyName = getRowValue(row, ["Company Name", "Company", "Deal"]);
-
-    if (!companyName) {
-      result.errors.push({
-        row: i + 2,
-        sheet: sheetName,
-        message: "Company Name is required",
-      });
-      continue;
-    }
-
-    const deal = await findDealByCompany(companyName);
-    if (!deal) {
-      result.errors.push({
-        row: i + 2,
-        sheet: sheetName,
-        message: `Deal not found: ${companyName}`,
-      });
-      continue;
-    }
-
-    const backlogData = {
-      reason: mapBacklogReason(getRowValue(row, ["Reason"]) || "other"),
-      priority: mapBacklogPriority(getRowValue(row, ["Priority"]) || "medium"),
-      notes: getRowValue(row, ["Notes"]) || null,
-      followUpDate: parseDate(getRowValue(row, ["Follow Up Date", "Follow-up"])),
-      owner: getRowValue(row, ["Owner"]) || null,
-    };
-
-    try {
-      const existing = await prisma.backlogItem.findUnique({
-        where: { dealId: deal.id },
-      });
-
-      if (existing) {
-        await prisma.backlogItem.update({
-          where: { id: existing.id },
-          data: backlogData,
-        });
-        result.updated++;
-      } else {
-        await prisma.backlogItem.create({
-          data: { dealId: deal.id, ...backlogData },
-        });
-        await prisma.deal.update({
-          where: { id: deal.id },
-          data: { isBacklogged: true },
-        });
-        result.created++;
-      }
-    } catch {
-      result.errors.push({
-        row: i + 2,
-        sheet: sheetName,
-        message: "Failed to import backlog item",
       });
     }
   }
@@ -493,24 +477,23 @@ async function importDeliveriesSheet(
       continue;
     }
 
-    const deliveryStart = parseDate(getRowValue(row, ["Delivery Start"]));
-    const deliveryEnd = parseDate(
-      getRowValue(row, ["Delivery End", "Due Date", "Delivery Date"]),
+    const expectedDeliveryDate = parseDate(
+      getRowValue(row, ["Expected Delivery Date", "Delivery End", "Due Date"]),
+    );
+    const customerDeliveryStatus = mapCustomerDeliveryStatus(
+      getRowValue(row, ["Delivery Status"]) || "",
     );
 
     try {
       await prisma.deal.update({
         where: { id: deal.id },
         data: {
-          deliveryStart: deliveryStart ?? deal.deliveryStart,
-          deliveryEnd: deliveryEnd ?? deal.deliveryEnd,
+          expectedDeliveryDate: expectedDeliveryDate ?? deal.expectedDeliveryDate,
+          customerDeliveryStatus:
+            customerDeliveryStatus ?? deal.customerDeliveryStatus,
           deliveryNotes:
             getRowValue(row, ["Delivery Notes", "Notes"]) || deal.deliveryNotes,
-          progress: deliveryEnd
-            ? mapProgress(
-                getRowValue(row, ["Progress"]) || "in_delivery",
-              )
-            : deal.progress,
+          progress: expectedDeliveryDate ? "po_received" : deal.progress,
         },
       });
       result.updated++;
@@ -598,6 +581,7 @@ function readSheetRows(workbook: XLSX.WorkBook, sheetName: string) {
 
 export async function importWorkbookFromBuffer(
   buffer: Buffer,
+  options?: ImportWorkbookOptions,
 ): Promise<WorkbookImportSummary> {
   const workbook = XLSX.read(buffer, { type: "buffer" });
   const sheetNames = workbook.SheetNames;
@@ -620,17 +604,25 @@ export async function importWorkbookFromBuffer(
     "pipeline",
     "procurement",
   ]);
-  const backlogSheet = findSheet(sheetNames, ["backlog"]);
   const deliveriesSheet = findSheet(sheetNames, [
     "deliveries",
     "delivery",
   ]);
   const productsSheet = findSheet(sheetNames, ["products", "product catalog"]);
 
+  const dealsMapping = options?.dealsMapping;
   const deals = dealsSheet
-    ? await importDealsSheet(readSheetRows(workbook, dealsSheet), dealsSheet)
+    ? await importDealsSheet(
+        readSheetRows(workbook, dealsSheet),
+        dealsSheet,
+        dealsMapping,
+      )
     : sheetNames.length === 1
-      ? await importDealsSheet(readSheetRows(workbook, sheetNames[0]), sheetNames[0])
+      ? await importDealsSheet(
+          readSheetRows(workbook, sheetNames[0]),
+          sheetNames[0],
+          dealsMapping,
+        )
       : emptyResult();
 
   if (dealsSheet || sheetNames.length === 1) {
@@ -669,11 +661,6 @@ export async function importWorkbookFromBuffer(
     : emptyResult();
   if (pipelineSheet) sheetsFound.push(pipelineSheet);
 
-  const backlog = backlogSheet
-    ? await importBacklogSheet(readSheetRows(workbook, backlogSheet), backlogSheet)
-    : emptyResult();
-  if (backlogSheet) sheetsFound.push(backlogSheet);
-
   const deliveries = deliveriesSheet
     ? await importDeliveriesSheet(
         readSheetRows(workbook, deliveriesSheet),
@@ -696,7 +683,6 @@ export async function importWorkbookFromBuffer(
     customers,
     suppliers,
     supplierPipeline,
-    backlog,
     deliveries,
     products,
   );
@@ -716,7 +702,6 @@ export async function importWorkbookFromBuffer(
     customers,
     suppliers,
     supplierPipeline,
-    backlog,
     deliveries,
     products,
     sheetsFound,

@@ -13,7 +13,17 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const result = await importDealsFromBuffer(buffer);
+    const mappingRaw = formData.get("mapping");
+    let dealsMapping: Record<string, string> | undefined;
+    if (mappingRaw && typeof mappingRaw === "string") {
+      try {
+        dealsMapping = JSON.parse(mappingRaw) as Record<string, string>;
+      } catch {
+        return jsonError("Invalid mapping JSON", 400);
+      }
+    }
+
+    const result = await importDealsFromBuffer(buffer, { dealsMapping });
 
     return Response.json(result);
   } catch (error) {

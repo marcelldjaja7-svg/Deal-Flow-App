@@ -7,9 +7,9 @@ export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
     const data = await listSupplierPipeline({
-      status: params.get("status") ?? undefined,
       supplier: params.get("supplier") ?? undefined,
       search: params.get("search") ?? undefined,
+      dealProgress: params.get("dealProgress") ?? undefined,
     });
     return jsonOk(data);
   } catch (error) {

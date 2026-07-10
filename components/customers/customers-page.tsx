@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { Input } from "@/components/shared/input";
+import { KpiCard } from "@/components/shared/kpi-card";
+import { PageHeader } from "@/components/shared/page-header";
 import { Select } from "@/components/shared/select";
-import { StatusPill } from "@/components/shared/status-pill";
 import {
   DEAL_PROGRESS_OPTIONS,
   EXCEL_DEAL_COLUMN_LABELS,
@@ -64,45 +65,29 @@ export function CustomersPage() {
   }, [fetchItems]);
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-tertiary)]">
-          Master Data
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold text-[var(--color-text-primary)]">
-          Customer Information
-        </h1>
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Compiled customer records with total orders received and open pipeline value.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Master Data"
+        title="Customer Information"
+        description="Compiled customer records with total orders received and open pipeline value."
+      />
 
       {summary ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
-            <p className="text-sm text-[var(--color-text-secondary)]">Customers</p>
-            <p className="mt-1 text-2xl font-semibold">{summary.customerCount}</p>
-          </div>
-          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
-            <p className="text-sm text-[var(--color-text-secondary)]">Orders Received</p>
-            <p className="mt-1 text-2xl font-semibold">{summary.totalOrdersReceived}</p>
-          </div>
-          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
-            <p className="text-sm text-[var(--color-text-secondary)]">Received Value</p>
-            <p className="mt-1 text-2xl font-semibold">
-              {formatCurrency(summary.totalOrdersReceivedValue)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
-            <p className="text-sm text-[var(--color-text-secondary)]">Open Pipeline</p>
-            <p className="mt-1 text-2xl font-semibold">
-              {formatCurrency(summary.totalOpenPipelineValue)}
-            </p>
-          </div>
+          <KpiCard label="Customers" value={summary.customerCount} />
+          <KpiCard label="Orders Received" value={summary.totalOrdersReceived} />
+          <KpiCard
+            label="Received Value"
+            value={formatCurrency(summary.totalOrdersReceivedValue)}
+          />
+          <KpiCard
+            label="Open Pipeline"
+            value={formatCurrency(summary.totalOpenPipelineValue)}
+          />
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
+      <div className="surface p-4">
         <div className="grid gap-3 md:grid-cols-2">
           <Input
             label="Search"
@@ -125,10 +110,10 @@ export function CustomersPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-white shadow-[var(--shadow-md)]">
+      <div className="surface overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
+          <table className="data-table">
+            <thead>
               <tr>
                 <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.companyName}</th>
                 <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.pic}</th>
@@ -161,11 +146,8 @@ export function CustomersPage() {
                 </tr>
               ) : (
                 items.map((item) => (
-                  <tr
-                    key={item.companyName}
-                    className="border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-tertiary)]"
-                  >
-                    <td className="px-4 py-3 font-medium">
+                  <tr key={item.companyName}>
+                    <td className="font-medium">
                       {item.latestDealId ? (
                         <Link
                           href={`/deals?deal=${item.latestDealId}`}
@@ -177,37 +159,37 @@ export function CustomersPage() {
                         item.companyName
                       )}
                     </td>
-                    <td className="px-4 py-3">{item.pic}</td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                    <td>{item.pic}</td>
+                    <td className="text-[var(--color-text-secondary)]">
                       {item.contactTel ?? "—"}
                     </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                    <td className="text-[var(--color-text-secondary)]">
                       {item.contactEmail ?? "—"}
                     </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                    <td className="text-[var(--color-text-secondary)]">
                       {item.location ?? "—"}
                     </td>
-                    <td className="max-w-xs truncate px-4 py-3 text-[var(--color-text-secondary)]">
+                    <td className="max-w-xs truncate text-[var(--color-text-secondary)]">
                       {item.inquiry ?? "—"}
                     </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                    <td className="text-[var(--color-text-secondary)]">
                       {item.brand ?? "—"}
                     </td>
-                    <td className="px-4 py-3 text-right">{item.qty}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="text-right tabular-nums">{item.qty}</td>
+                    <td className="text-right tabular-nums">
                       {formatCurrency(item.amount)}
                     </td>
-                    <td className="px-4 py-3 text-right font-medium">
+                    <td className="text-right font-medium tabular-nums">
                       {formatCurrency(item.totalAmount)}
                     </td>
-                    <td className="px-4 py-3 text-right">{item.ordersReceived}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="text-right tabular-nums">{item.ordersReceived}</td>
+                    <td className="text-right tabular-nums">
                       {formatCurrency(item.ordersReceivedValue)}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="text-right tabular-nums">
                       {formatCurrency(item.openPipelineValue)}
                     </td>
-                    <td className="px-4 py-3 text-right text-[var(--color-text-secondary)]">
+                    <td className="text-right tabular-nums text-[var(--color-text-secondary)]">
                       {item.dealCount}
                     </td>
                   </tr>

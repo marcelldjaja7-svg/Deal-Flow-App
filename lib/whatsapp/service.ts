@@ -20,14 +20,14 @@ export function renderWhatsAppSummary(
     lines.push("⚠️ Deliveries:");
     for (const d of dashboard.upcomingDeliveries.slice(0, 5)) {
       lines.push(
-        `- ${d.companyName} due ${formatDate(d.deliveryEnd)}`,
+        `- ${d.companyName} due ${formatDate(d.expectedDeliveryDate)} (${d.etaLabel})`,
       );
     }
     lines.push("");
   }
 
   lines.push(
-    `📋 Backlog: ${dashboard.kpis.backlogCount} items`,
+    `📦 Deliveries: ${dashboard.kpis.inDelivery} on delivery`,
     `🏭 Suppliers: ${dashboard.kpis.activeSuppliers} active items`,
     "",
     `→ ${appUrl}`,

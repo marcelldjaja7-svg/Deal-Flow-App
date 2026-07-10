@@ -1,5 +1,7 @@
 # Design System — SAP × Apple
 
+> **v1.4:** Backlog route removed. Supplier Pipeline shows GPM columns; Deliveries uses expected delivery date and customer delivery status.
+
 ## 1. Design Philosophy
 
 ### 1.1 Vision
@@ -346,11 +348,11 @@ Use Recharts or similar with custom theme:
 │                                     │
 │         [Minimal Icon]              │
 │                                     │
-│     No deals in backlog yet         │  ← 16px medium
-│     Move blocked deals here to      │  ← 14px secondary
-│     keep your pipeline focused.     │
+│     No deals match your filters      │  ← 16px medium
+│     Try adjusting search or filters  │  ← 14px secondary
+│     or create a new deal.            │
 │                                     │
-│         [+ Add to Backlog]          │  ← Primary button
+│         [+ New Deal]                │  ← Primary button
 │                                     │
 └─────────────────────────────────────┘
 ```
@@ -455,7 +457,7 @@ Use Recharts or similar with custom theme:
 │ • Progress → Quoting (2 days ago)   │
 │ • Created (5 days ago)              │
 ├─────────────────────────────────────┤
-│ [Move to Backlog] [Mark Won] [Edit] │
+│ [Move to No Response] [Edit] [Delete]│
 └─────────────────────────────────────┘
 ```
 
@@ -466,43 +468,18 @@ Use Recharts or similar with custom theme:
 **Layout:**
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ Supplier Pipeline                                           │
+│ Supplier Pipeline (GPM)                                     │
 ├─────────────────────────────────────────────────────────────┤
-│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                │
-│ │Waiting │ │PO      │ │On      │ │Delivered│               │
-│ │Quote: 8│ │Issued:5│ │Deliv:3 │ │Done: 12 │               │
-│ └────────┘ └────────┘ └────────┘ └────────┘                │
+│ [Search...] [Supplier ▼] [Category ▼]                     │
 ├─────────────────────────────────────────────────────────────┤
-│ [Search...] [Status ▼] [Supplier ▼]                         │
-├─────────────────────────────────────────────────────────────┤
-│ Supplier    │ Item      │ Status  │ Deal     │ Expected │ ⋮ │
-│─────────────│───────────│─────────│──────────│──────────│───│
-│ Supplier A  │ Fabric    │ Waiting │ Acme     │ —        │ ⋮ │
-│ Supplier B  │ Buttons   │ PO Issd │ Beta Inc │ Mar 15   │ ⋮ │
+│ Supplier    │ Category  │ Deal     │ Revenue │ GPM % │ ⋮ │
+│─────────────│───────────│──────────│─────────│───────│───│
+│ Supplier A  │ Fabric    │ Acme     │ $12,400 │ 32%   │ ⋮ │
+│ Supplier B  │ Buttons   │ Beta Inc │ $8,200  │ 18%   │ ⋮ │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### 5.5 Backlog
-
-**Route:** `/backlog`
-
-**Layout:**
-```
-┌─────────────────────────────────────────────────────────────┐
-│ Backlog                                                     │
-├─────────────────────────────────────────────────────────────┤
-│ [Reason ▼] [Priority ▼]                                     │
-├─────────────────────────────────────────────────────────────┤
-│ Deal        │ Reason          │ Priority │ Follow-up │ Days │
-│─────────────│─────────────────│──────────│───────────│──────│
-│ Acme Corp   │ Waiting Quote   │ ● High   │ Mar 10    │ 5    │
-│ Gamma LLC   │ Customer Hold   │ ● Medium │ —         │ 12   │
-├─────────────────────────────────────────────────────────────┤
-│ Actions: [Promote to Active] [Edit] [Remove]                │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### 5.6 Deliveries
+### 5.5 Deliveries
 
 **Route:** `/deliveries`
 
@@ -640,8 +617,7 @@ components/
 ├── ui/           # shadcn primitives (button, input, card, etc.)
 ├── layout/       # AppShell, Sidebar, TopBar
 ├── deals/        # DealTable, DealKanban, DealDetailPanel
-├── suppliers/    # SupplierPipelineTable
-├── backlog/      # BacklogTable
+├── suppliers/    # SupplierPipelineTable (GPM)
 ├── deliveries/   # DeliveriesTable
 ├── analytics/    # Charts, KPICard
 └── shared/       # StatusPill, EmptyState, DataTable

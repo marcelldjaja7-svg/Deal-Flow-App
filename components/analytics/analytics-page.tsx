@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/shared/button";
+import { PageHeader } from "@/components/shared/page-header";
 import { Select } from "@/components/shared/select";
-import { formatCurrency } from "@/lib/format";
 
 type AnalyticsData = {
   periodDays: number;
@@ -22,28 +22,11 @@ type AnalyticsData = {
     winRate: number;
     lostReasons: { label: string; count: number }[];
   };
-  agingBuckets: { label: string; count: number }[];
-  backlogAging: {
-    companyName: string;
-    daysInBacklog: number;
-    priority: string;
-  }[];
   supplierScorecard: {
     supplierName: string;
     totalItems: number;
-    delivered: number;
-    onTimePercent: number | null;
-    avgQuoteDays: number | null;
-    stuckCount: number;
+    linkedDeals: number;
   }[];
-  stuckSuppliers: {
-    supplierName: string;
-    itemDescription: string;
-    statusLabel: string;
-    dealCompany: string | null;
-    daysInStatus: number;
-  }[];
-  stuckThresholdDays: number;
 };
 
 function BarChart({
@@ -112,48 +95,44 @@ export function AnalyticsPage() {
   const velocityItems = data.pipelineVelocity.filter((r) => r.sampleSize > 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold md:text-2xl">Analytics</h1>
-          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Pipeline velocity, win/loss, backlog aging, and supplier performance.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <Select
-            label="Period"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-            options={[
-              { value: "30", label: "Last 30 days" },
-              { value: "90", label: "Last 90 days" },
-              { value: "180", label: "Last 6 months" },
-              { value: "365", label: "Last year" },
-            ]}
-          />
-          <a href={`/api/analytics/export?period=${period}&format=pdf`}>
-            <Button variant="secondary">Export PDF</Button>
-          </a>
-          <a href={`/api/analytics/export?period=${period}&format=html`}>
-            <Button variant="ghost">Export HTML</Button>
-          </a>
-        </div>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Insights"
+        title="Analytics"
+        description="Pipeline velocity, win/loss, and supplier coverage."
+        actions={
+          <div className="flex flex-wrap items-end gap-3">
+            <Select
+              label="Period"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value)}
+              options={[
+                { value: "30", label: "Last 30 days" },
+                { value: "90", label: "Last 90 days" },
+                { value: "180", label: "Last 6 months" },
+                { value: "365", label: "Last year" },
+              ]}
+            />
+            <a href={`/api/analytics/export?period=${period}&format=pdf`}>
+              <Button variant="secondary">Export PDF</Button>
+            </a>
+            <a href={`/api/analytics/export?format=html`}>
+              <Button variant="ghost">Export HTML</Button>
+            </a>
+          </div>
+        }
+      />
 
       {data.bottleneck ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
+        <div className="rounded-[var(--radius-lg)] border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-[13px]">
           <strong>Bottleneck:</strong> {data.bottleneck.label} — avg{" "}
           {data.bottleneck.avgDays} days in stage
         </div>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+        <div className="surface p-5">
           <h2 className="text-base font-semibold">Pipeline Velocity</h2>
-          <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
-            Average days per stage (completed transitions)
-          </p>
           <div className="mt-4">
             {velocityItems.length === 0 ? (
               <p className="text-sm text-[var(--color-text-secondary)]">
@@ -173,7 +152,7 @@ export function AnalyticsPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+        <div className="surface p-5">
           <h2 className="text-base font-semibold">Open Pipeline Funnel</h2>
           <div className="mt-4">
             <BarChart
@@ -187,19 +166,16 @@ export function AnalyticsPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+        <div className="surface p-5">
           <h2 className="text-base font-semibold">Win / Loss</h2>
           <p className="mt-2 text-3xl font-semibold">{data.winLoss.winRate}%</p>
           <p className="text-sm text-[var(--color-text-secondary)]">
-            {data.winLoss.won} won · {data.winLoss.lost} lost
+            {data.winLoss.won} won · {data.winLoss.lost} no response
           </p>
           {data.winLoss.lostReasons.length > 0 ? (
             <div className="mt-4 space-y-2">
               {data.winLoss.lostReasons.map((r) => (
-                <div
-                  key={r.label}
-                  className="flex justify-between text-sm"
-                >
+                <div key={r.label} className="flex justify-between text-sm">
                   <span>{r.label}</span>
                   <span>{r.count}</span>
                 </div>
@@ -207,90 +183,34 @@ export function AnalyticsPage() {
             </div>
           ) : null}
         </div>
-
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
-          <h2 className="text-base font-semibold">Backlog Aging</h2>
-          <div className="mt-4">
-            <BarChart
-              items={data.agingBuckets.map((b) => ({
-                label: b.label,
-                count: b.count,
-              }))}
-              labelKey="label"
-              valueKey="count"
-            />
-          </div>
-        </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
-        <h2 className="text-base font-semibold">Supplier Performance Scorecard</h2>
+      <div className="surface p-5">
+        <h2 className="text-base font-semibold">Supplier Coverage</h2>
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
             <thead className="text-xs uppercase text-[var(--color-text-tertiary)]">
               <tr>
                 <th className="pb-2 pr-4">Supplier</th>
-                <th className="pb-2 pr-4">Items</th>
-                <th className="pb-2 pr-4">Delivered</th>
-                <th className="pb-2 pr-4">On-time %</th>
-                <th className="pb-2 pr-4">Avg Quote Days</th>
-                <th className="pb-2">Stuck</th>
+                <th className="pb-2 pr-4">Pipeline rows</th>
+                <th className="pb-2">Linked deals</th>
               </tr>
             </thead>
             <tbody>
               {data.supplierScorecard.map((s) => (
                 <tr
                   key={s.supplierName}
-                  className={`border-t border-[var(--color-border-subtle)] ${
-                    s.stuckCount > 0 ? "bg-amber-50/50" : ""
-                  }`}
+                  className="border-t border-[var(--color-border-subtle)]"
                 >
                   <td className="py-2 pr-4 font-medium">{s.supplierName}</td>
                   <td className="py-2 pr-4">{s.totalItems}</td>
-                  <td className="py-2 pr-4">{s.delivered}</td>
-                  <td className="py-2 pr-4">
-                    {s.onTimePercent != null ? `${s.onTimePercent}%` : "—"}
-                  </td>
-                  <td className="py-2 pr-4">
-                    {s.avgQuoteDays != null ? `${s.avgQuoteDays}d` : "—"}
-                  </td>
-                  <td className="py-2">
-                    {s.stuckCount > 0 ? (
-                      <span className="text-amber-700">{s.stuckCount}</span>
-                    ) : (
-                      "0"
-                    )}
-                  </td>
+                  <td className="py-2">{s.linkedDeals}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
-
-      {data.stuckSuppliers.length > 0 ? (
-        <div className="rounded-xl border border-amber-200 bg-white p-5 shadow-[var(--shadow-md)]">
-          <h2 className="text-base font-semibold">
-            Suppliers Needing Attention (&gt;{data.stuckThresholdDays} days)
-          </h2>
-          <div className="mt-4 space-y-2">
-            {data.stuckSuppliers.map((s) => (
-              <div
-                key={`${s.supplierName}-${s.itemDescription}`}
-                className="flex flex-wrap justify-between gap-2 rounded-lg border border-[var(--color-border-subtle)] px-3 py-2 text-sm"
-              >
-                <span>
-                  <strong>{s.supplierName}</strong> — {s.itemDescription}
-                  {s.dealCompany ? ` (${s.dealCompany})` : ""}
-                </span>
-                <span className="text-amber-700">
-                  {s.statusLabel} · {s.daysInStatus}d
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -1,8 +1,4 @@
-import type { SupplierStatus } from "@prisma/client";
-
 import prisma from "@/lib/prisma";
-
-import { SUPPLIER_STATUS_LABELS } from "@/lib/deals/constants";
 
 export type SupplierMasterInput = {
   companyName: string;
@@ -12,23 +8,14 @@ export type SupplierMasterInput = {
   location?: string | null;
   inquiry?: string | null;
   brand?: string | null;
-  progress?: SupplierStatus;
   notes?: string | null;
 };
-
-const ORDER_GIVEN_STATUSES: SupplierStatus[] = [
-  "po_issued",
-  "on_delivery",
-  "delivered",
-];
 
 function aggregatePipelineItems(
   companyName: string,
   pipelineItems: {
     supplierName: string;
-    status: SupplierStatus;
-    qty: { toString(): string } | null;
-    amount: { toString(): string } | null;
+    category: string;
     poNumber: string | null;
     dealId: string | null;
   }[],
@@ -37,24 +24,15 @@ function aggregatePipelineItems(
     (item) => item.supplierName.trim().toLowerCase() === companyName.trim().toLowerCase(),
   );
 
-  const ordersGiven = items.filter((item) =>
-    ORDER_GIVEN_STATUSES.includes(item.status),
-  );
-
   return {
     pipelineItemCount: items.length,
-    ordersGiven: ordersGiven.length,
-    ordersGivenValue: ordersGiven.reduce(
-      (sum, item) => sum + Number(item.amount ?? 0),
-      0,
-    ),
-    totalQty: items.reduce((sum, item) => sum + Number(item.qty ?? 0), 0),
-    activePos: items.filter((item) =>
-      ["po_issued", "on_delivery"].includes(item.status),
-    ).length,
-    deliveredCount: items.filter((item) => item.status === "delivered").length,
-    waitingQuotes: items.filter((item) => item.status === "waiting_quote").length,
     linkedDeals: new Set(items.map((item) => item.dealId).filter(Boolean)).size,
+    linkedDealIds: [
+      ...new Set(
+        items.map((item) => item.dealId).filter((id): id is string => !!id),
+      ),
+    ],
+    categories: [...new Set(items.map((item) => item.category).filter(Boolean))],
     poNumbers: [
       ...new Set(
         items.map((item) => item.poNumber?.trim()).filter((value): value is string => !!value),
@@ -73,7 +51,6 @@ function serializeSupplierMaster(
     location: string | null;
     inquiry: string | null;
     brand: string | null;
-    progress: SupplierStatus;
     notes: string | null;
     createdAt: Date;
     updatedAt: Date;
@@ -89,8 +66,6 @@ function serializeSupplierMaster(
     location: record.location,
     inquiry: record.inquiry,
     brand: record.brand,
-    progress: record.progress,
-    progressLabel: SUPPLIER_STATUS_LABELS[record.progress],
     notes: record.notes,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
@@ -99,15 +74,8 @@ function serializeSupplierMaster(
   };
 }
 
-export async function listSupplierMasters(filters?: {
-  search?: string;
-  progress?: SupplierStatus;
-}) {
+export async function listSupplierMasters(filters?: { search?: string }) {
   const where: Record<string, unknown> = {};
-
-  if (filters?.progress) {
-    where.progress = filters.progress;
-  }
 
   if (filters?.search?.trim()) {
     const search = filters.search.trim();
@@ -130,9 +98,7 @@ export async function listSupplierMasters(filters?: {
     prisma.supplierPipelineItem.findMany({
       select: {
         supplierName: true,
-        status: true,
-        qty: true,
-        amount: true,
+        category: true,
         poNumber: true,
         dealId: true,
       },
@@ -148,10 +114,8 @@ export async function listSupplierMasters(filters?: {
 
   const summary = {
     supplierCount: data.length,
-    totalOrdersGiven: data.reduce((sum, row) => sum + row.ordersGiven, 0),
-    totalOrdersGivenValue: data.reduce((sum, row) => sum + row.ordersGivenValue, 0),
-    totalActivePos: data.reduce((sum, row) => sum + row.activePos, 0),
-    totalWaitingQuotes: data.reduce((sum, row) => sum + row.waitingQuotes, 0),
+    totalPipelineItems: data.reduce((sum, row) => sum + row.pipelineItemCount, 0),
+    totalLinkedDeals: data.reduce((sum, row) => sum + row.linkedDeals, 0),
   };
 
   return { data, summary };
@@ -174,7 +138,6 @@ export async function createSupplierMaster(input: SupplierMasterInput) {
       location: input.location?.trim() || null,
       inquiry: input.inquiry?.trim() || null,
       brand: input.brand?.trim() || null,
-      progress: input.progress ?? "waiting_quote",
       notes: input.notes?.trim() || null,
     },
   });
@@ -182,9 +145,7 @@ export async function createSupplierMaster(input: SupplierMasterInput) {
   const pipelineItems = await prisma.supplierPipelineItem.findMany({
     select: {
       supplierName: true,
-      status: true,
-      qty: true,
-      amount: true,
+      category: true,
       poNumber: true,
       dealId: true,
     },
@@ -228,7 +189,6 @@ export async function updateSupplierMaster(
       inquiry:
         input.inquiry !== undefined ? input.inquiry?.trim() || null : existing.inquiry,
       brand: input.brand !== undefined ? input.brand?.trim() || null : existing.brand,
-      progress: input.progress ?? existing.progress,
       notes: input.notes !== undefined ? input.notes?.trim() || null : existing.notes,
     },
   });
@@ -236,9 +196,7 @@ export async function updateSupplierMaster(
   const pipelineItems = await prisma.supplierPipelineItem.findMany({
     select: {
       supplierName: true,
-      status: true,
-      qty: true,
-      amount: true,
+      category: true,
       poNumber: true,
       dealId: true,
     },
@@ -261,4 +219,27 @@ export async function deleteSupplierMaster(id: string) {
 
   await prisma.supplierMaster.delete({ where: { id } });
   return { success: true as const };
+}
+
+export async function findOrCreateSupplier(input: {
+  companyName: string;
+}): Promise<string> {
+  const companyName = input.companyName.trim();
+  const normalized = companyName.toLowerCase();
+
+  const candidates = await prisma.supplierMaster.findMany({
+    select: { id: true, companyName: true },
+  });
+
+  const match = candidates.find(
+    (supplier) => supplier.companyName.trim().toLowerCase() === normalized,
+  );
+
+  if (match) return match.id;
+
+  const created = await prisma.supplierMaster.create({
+    data: { companyName },
+  });
+
+  return created.id;
 }

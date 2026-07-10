@@ -1,15 +1,12 @@
 "use client";
 
-import type { SupplierStatus } from "@prisma/client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
 import { Modal } from "@/components/shared/modal";
-import { Select } from "@/components/shared/select";
-import { SupplierStatusPill } from "@/components/shared/supplier-status-pill";
-import { EXCEL_DEAL_COLUMN_LABELS, SUPPLIER_STATUS_OPTIONS } from "@/lib/deals/constants";
-import { formatCurrency } from "@/lib/format";
+import { EXCEL_DEAL_COLUMN_LABELS } from "@/lib/deals/constants";
 
 type SupplierRecord = {
   id: string;
@@ -20,23 +17,17 @@ type SupplierRecord = {
   location: string | null;
   inquiry: string | null;
   brand: string | null;
-  progress: SupplierStatus;
-  ordersGiven: number;
-  ordersGivenValue: number;
-  totalQty: number;
-  activePos: number;
-  deliveredCount: number;
-  waitingQuotes: number;
+  pipelineItemCount: number;
   linkedDeals: number;
+  linkedDealIds: string[];
+  categories: string[];
   poNumber: string | null;
 };
 
 type SupplierSummary = {
   supplierCount: number;
-  totalOrdersGiven: number;
-  totalOrdersGivenValue: number;
-  totalActivePos: number;
-  totalWaitingQuotes: number;
+  totalPipelineItems: number;
+  totalLinkedDeals: number;
 };
 
 const emptyForm = {
@@ -47,14 +38,12 @@ const emptyForm = {
   location: "",
   inquiry: "",
   brand: "",
-  progress: "waiting_quote" as SupplierStatus,
 };
 
 export function SupplierDirectoryPage() {
   const [items, setItems] = useState<SupplierRecord[]>([]);
   const [summary, setSummary] = useState<SupplierSummary | null>(null);
   const [search, setSearch] = useState("");
-  const [progress, setProgress] = useState("");
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<SupplierRecord | null>(null);
@@ -66,13 +55,12 @@ export function SupplierDirectoryPage() {
     setLoading(true);
     const params = new URLSearchParams();
     if (search) params.set("search", search);
-    if (progress) params.set("progress", progress);
     const response = await fetch(`/api/supplier-directory?${params}`);
     const json = await response.json();
     setItems(json.data ?? []);
     setSummary(json.summary ?? null);
     setLoading(false);
-  }, [search, progress]);
+  }, [search]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -97,7 +85,6 @@ export function SupplierDirectoryPage() {
       location: record.location ?? "",
       inquiry: record.inquiry ?? "",
       brand: record.brand ?? "",
-      progress: record.progress,
     });
     setModalOpen(true);
   };
@@ -122,33 +109,30 @@ export function SupplierDirectoryPage() {
     }
 
     setModalOpen(false);
-    setMessage(editing ? "Supplier updated." : "Supplier created.");
-    await fetchItems();
+    void fetchItems();
   };
 
   const handleDelete = async (record: SupplierRecord) => {
-    if (!window.confirm(`Delete ${record.companyName}?`)) return;
+    if (!confirm(`Delete ${record.companyName}?`)) return;
     const response = await fetch(`/api/supplier-directory/${record.id}`, {
       method: "DELETE",
     });
-    if (response.ok) {
-      setMessage("Supplier deleted.");
-      await fetchItems();
+    if (!response.ok) {
+      setMessage("Failed to delete supplier");
+      return;
     }
+    void fetchItems();
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-tertiary)]">
-            Master Data
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold text-[var(--color-text-primary)]">
+          <h1 className="text-xl font-semibold text-[var(--color-text-primary)] md:text-2xl">
             Supplier Information
           </h1>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Supplier contacts with compiled orders given out from the pipeline.
+            Supplier contacts linked to deal pipeline allocations.
           </p>
         </div>
         <Button onClick={openCreate}>+ Add Supplier</Button>
@@ -161,136 +145,108 @@ export function SupplierDirectoryPage() {
       ) : null}
 
       {summary ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
             <p className="text-sm text-[var(--color-text-secondary)]">Suppliers</p>
             <p className="mt-1 text-2xl font-semibold">{summary.supplierCount}</p>
           </div>
           <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
-            <p className="text-sm text-[var(--color-text-secondary)]">Orders Given</p>
-            <p className="mt-1 text-2xl font-semibold">{summary.totalOrdersGiven}</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">Pipeline rows</p>
+            <p className="mt-1 text-2xl font-semibold">{summary.totalPipelineItems}</p>
           </div>
           <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
-            <p className="text-sm text-[var(--color-text-secondary)]">Given Value</p>
-            <p className="mt-1 text-2xl font-semibold">
-              {formatCurrency(summary.totalOrdersGivenValue)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
-            <p className="text-sm text-[var(--color-text-secondary)]">Active POs</p>
-            <p className="mt-1 text-2xl font-semibold">{summary.totalActivePos}</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">Linked deals</p>
+            <p className="mt-1 text-2xl font-semibold">{summary.totalLinkedDeals}</p>
           </div>
         </div>
       ) : null}
 
       <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-4 shadow-[var(--shadow-md)]">
-        <div className="grid gap-3 md:grid-cols-2">
-          <Input
-            label="Search"
-            placeholder="Company, PIC, email, brand..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <Select
-            label="Progress"
-            value={progress}
-            onChange={(event) => setProgress(event.target.value)}
-            options={[
-              { value: "", label: "All statuses" },
-              ...SUPPLIER_STATUS_OPTIONS.map((option) => ({
-                value: option.value,
-                label: option.label,
-              })),
-            ]}
-          />
-        </div>
+        <Input
+          label="Search"
+          placeholder="Company, PIC, email, brand..."
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-white shadow-[var(--shadow-md)]">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
+      <div className="overflow-x-auto surface">
+        <table className="min-w-full text-left text-sm">
+          <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
+            <tr>
+              <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.companyName}</th>
+              <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.pic}</th>
+              <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.contactEmail}</th>
+              <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.location}</th>
+              <th className="px-4 py-3">Categories</th>
+              <th className="px-4 py-3">Pipeline</th>
+              <th className="px-4 py-3">Deals</th>
+              <th className="px-4 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
               <tr>
-                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.companyName}</th>
-                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.pic}</th>
-                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.contactTel}</th>
-                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.contactEmail}</th>
-                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.location}</th>
-                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.inquiry}</th>
-                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.brand}</th>
-                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.progress}</th>
-                <th className="px-4 py-3 text-right">{EXCEL_DEAL_COLUMN_LABELS.qty}</th>
-                <th className="px-4 py-3 text-right">Orders Given</th>
-                <th className="px-4 py-3 text-right">Given Value</th>
-                <th className="px-4 py-3 text-right">Active POs</th>
-                <th className="px-4 py-3">{EXCEL_DEAL_COLUMN_LABELS.poNumber}</th>
-                <th className="px-4 py-3">Actions</th>
+                <td colSpan={8} className="px-4 py-8 text-center text-[var(--color-text-secondary)]">
+                  Loading supplier records...
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={14} className="px-4 py-8 text-center text-[var(--color-text-secondary)]">
-                    Loading supplier records...
+            ) : items.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="px-4 py-10 text-center text-[var(--color-text-secondary)]">
+                  No supplier records yet.
+                </td>
+              </tr>
+            ) : (
+              items.map((item) => (
+                <tr
+                  key={item.id}
+                  className="border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-tertiary)]"
+                >
+                  <td className="px-4 py-3 font-medium">{item.companyName}</td>
+                  <td className="px-4 py-3">{item.pic ?? "—"}</td>
+                  <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                    {item.contactEmail ?? "—"}
                   </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={14} className="px-4 py-10 text-center text-[var(--color-text-secondary)]">
-                    No supplier records yet. Add your first supplier contact.
+                  <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                    {item.location ?? "—"}
                   </td>
-                </tr>
-              ) : (
-                items.map((item) => (
-                  <tr
-                    key={item.id}
-                    className="border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-tertiary)]"
-                  >
-                    <td className="px-4 py-3 font-medium">{item.companyName}</td>
-                    <td className="px-4 py-3">{item.pic ?? "—"}</td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {item.contactTel ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {item.contactEmail ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {item.location ?? "—"}
-                    </td>
-                    <td className="max-w-xs truncate px-4 py-3 text-[var(--color-text-secondary)]">
-                      {item.inquiry ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {item.brand ?? "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <SupplierStatusPill status={item.progress} />
-                    </td>
-                    <td className="px-4 py-3 text-right">{item.totalQty}</td>
-                    <td className="px-4 py-3 text-right">{item.ordersGiven}</td>
-                    <td className="px-4 py-3 text-right">
-                      {formatCurrency(item.ordersGivenValue)}
-                    </td>
-                    <td className="px-4 py-3 text-right">{item.activePos}</td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">
-                      {item.poNumber ?? "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="ghost" onClick={() => openEdit(item)}>
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => handleDelete(item)}>
-                          Delete
-                        </Button>
+                  <td className="px-4 py-3 text-[var(--color-text-secondary)]">
+                    {item.categories.length > 0 ? item.categories.join(", ") : "—"}
+                  </td>
+                  <td className="px-4 py-3">{item.pipelineItemCount}</td>
+                  <td className="px-4 py-3">
+                    {item.linkedDealIds.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {item.linkedDealIds.map((dealId) => (
+                          <Link
+                            key={dealId}
+                            href={`/deals?deal=${dealId}`}
+                            className="text-[12px] text-[var(--color-accent)] hover:underline"
+                          >
+                            View
+                          </Link>
+                        ))}
                       </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="ghost" onClick={() => openEdit(item)}>
+                        Edit
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => handleDelete(item)}>
+                        Delete
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
       <Modal
@@ -330,17 +286,6 @@ export function SupplierDirectoryPage() {
               label={EXCEL_DEAL_COLUMN_LABELS.brand}
               value={form.brand}
               onChange={(event) => setForm({ ...form, brand: event.target.value })}
-            />
-            <Select
-              label={EXCEL_DEAL_COLUMN_LABELS.progress}
-              value={form.progress}
-              onChange={(event) =>
-                setForm({ ...form, progress: event.target.value as SupplierStatus })
-              }
-              options={SUPPLIER_STATUS_OPTIONS.map((option) => ({
-                value: option.value,
-                label: option.label,
-              }))}
             />
           </div>
           <Input

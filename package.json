@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack --hostname 0.0.0.0",
+    "dev:lan": "node scripts/dev-lan.mjs",
     "build": "prisma generate && next build",
     "start": "next start --hostname 0.0.0.0",
     "lint": "next lint",
@@ -13,7 +14,8 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
-    "db:reset": "prisma migrate reset"
+    "db:reset": "prisma migrate reset",
+    "verify:integration": "tsx scripts/verify-tab-integration.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

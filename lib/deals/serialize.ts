@@ -2,10 +2,15 @@ import type {
   Deal,
   DealActivity,
   DealLineItem,
+  ProductMaster,
   SupplierPipelineItem,
 } from "@prisma/client";
 
-import { getDeliveryStatusLabel } from "./delivery-status";
+import {
+  calculateEtaDays,
+  formatEtaLabel,
+  getCustomerDeliveryStatusLabel,
+} from "./delivery-status";
 import type {
   ActivityDto,
   DealListItem,
@@ -33,19 +38,19 @@ function sumLineMetric(
   return lineItems.reduce((sum, item) => sum + Number(item[field]), 0);
 }
 
-function resolvePoNumber(
-  deal: Pick<Deal, "poNumber">,
+function collectSupplierPoNumbers(
   supplierItems: Pick<SupplierPipelineItem, "poNumber">[],
-) {
-  if (deal.poNumber?.trim()) return deal.poNumber.trim();
-  const supplierPo = supplierItems.find((item) => item.poNumber?.trim());
-  return supplierPo?.poNumber?.trim() ?? null;
+): string[] {
+  return supplierItems
+    .map((item) => item.poNumber?.trim())
+    .filter((po): po is string => Boolean(po));
 }
 
 export function serializeDeal(
   deal: Deal,
   extras?: {
-    lineItems?: Pick<DealLineItem, "qty" | "amount" | "totalAmount">[];
+    lineItems?: (Pick<DealLineItem, "qty" | "amount" | "totalAmount"> &
+      Partial<Pick<DealLineItem, "id" | "unitPrice" | "brand" | "itemName">>)[];
     supplierItems?: Pick<SupplierPipelineItem, "poNumber">[];
   },
 ): DealListItem {
@@ -55,6 +60,17 @@ export function serializeDeal(
   const amount = sumLineMetric(lineItems, "amount");
   const totalAmount =
     lineItems.length > 0 ? sumLineMetric(lineItems, "totalAmount") : Number(deal.dealTotal);
+
+  const lineItemSummaries = lineItems.map((item) => ({
+    id: item.id ?? null,
+    brand: item.brand ?? deal.brand ?? "General",
+    itemName: item.itemName ?? "Item",
+    qty: Number(item.qty),
+    amount: Number(item.amount),
+    totalAmount: Number(item.totalAmount),
+  }));
+
+  const etaDays = calculateEtaDays(deal.expectedDeliveryDate);
 
   return {
     id: deal.id,
@@ -66,37 +82,44 @@ export function serializeDeal(
     inquiry: deal.inquiry,
     brand: deal.brand,
     progress: deal.progress,
-    status: deal.status,
     wonDate: toIsoDate(deal.wonDate),
     lostReason: deal.lostReason,
+    customerDeliveryStatus: deal.customerDeliveryStatus,
+    expectedDeliveryDate: toIsoDate(deal.expectedDeliveryDate),
+    etaDays,
+    etaLabel: formatEtaLabel(etaDays),
     deliveryStart: toIsoDate(deal.deliveryStart),
     deliveryEnd: toIsoDate(deal.deliveryEnd),
     deliveryNotes: deal.deliveryNotes,
     dealTotal: Number(deal.dealTotal),
-    poNumber: resolvePoNumber(deal, supplierItems),
+    poNumber: deal.poNumber?.trim() || null,
+    supplierPoNumbers: collectSupplierPoNumbers(supplierItems),
     qty,
     amount,
     totalAmount,
-    deliveryStatus: getDeliveryStatusLabel({
-      progress: deal.progress,
-      status: deal.status,
-      deliveryEnd: deal.deliveryEnd,
-    }),
+    lineItemCount: lineItems.length,
+    primaryLineItemId: lineItems[0]?.id ?? null,
+    lineItems: lineItemSummaries,
+    deliveryStatus: getCustomerDeliveryStatusLabel(deal.customerDeliveryStatus),
     currency: deal.currency,
-    nextActionDate: toIsoDate(deal.nextActionDate),
-    nextActionNote: deal.nextActionNote,
+    inquiryDate: toIsoDate(deal.inquiryDate),
+    poDate: toIsoDate(deal.poDate),
     tags: parseTags(deal.tags),
     notes: deal.notes,
-    isBacklogged: deal.isBacklogged,
     createdAt: deal.createdAt.toISOString(),
     updatedAt: deal.updatedAt.toISOString(),
   };
 }
 
-export function serializeLineItem(item: DealLineItem): LineItemDto {
+export function serializeLineItem(
+  item: DealLineItem & { product?: ProductMaster | null },
+): LineItemDto {
   return {
     id: item.id,
     dealId: item.dealId,
+    productId: item.productId,
+    sku: item.product?.sku ?? null,
+    category: item.product?.category ?? null,
     brand: item.brand,
     itemName: item.itemName,
     qty: Number(item.qty),
@@ -107,6 +130,9 @@ export function serializeLineItem(item: DealLineItem): LineItemDto {
     currency: item.currency,
     sortOrder: item.sortOrder,
     notes: item.notes,
+    unitCost: item.product?.costPrice !== null && item.product?.costPrice !== undefined
+      ? Number(item.product.costPrice)
+      : null,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   };
@@ -118,17 +144,10 @@ export function serializeSupplierItem(
   return {
     id: item.id,
     dealId: item.dealId,
+    supplierMasterId: item.supplierMasterId,
     supplierName: item.supplierName,
-    itemDescription: item.itemDescription,
-    status: item.status,
+    category: item.category,
     poNumber: item.poNumber,
-    quoteReceivedDate: toIsoDate(item.quoteReceivedDate),
-    poIssuedDate: toIsoDate(item.poIssuedDate),
-    expectedDeliveryDate: toIsoDate(item.expectedDeliveryDate),
-    actualDeliveryDate: toIsoDate(item.actualDeliveryDate),
-    qty: item.qty !== null ? Number(item.qty) : null,
-    amount: item.amount !== null ? Number(item.amount) : null,
-    currency: item.currency,
     notes: item.notes,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),

@@ -34,7 +34,7 @@ function aggregateSales(
   );
 
   const wonItems = items.filter((item) =>
-    ["order_received", "on_delivery", "delivered"].includes(item.deal.progress),
+    ["po_received"].includes(item.deal.progress),
   );
 
   return {

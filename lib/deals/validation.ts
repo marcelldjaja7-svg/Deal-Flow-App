@@ -1,9 +1,10 @@
 import {
+  CustomerDeliveryStatus,
   DealProgress,
   LostReason,
 } from "@prisma/client";
 
-import { DELIVERY_REQUIRED_PROGRESS } from "./constants";
+import { DELIVERY_TRACKED_PROGRESS } from "./constants";
 import type { BulkUpdateDealsInput, DealInput, ValidationResult } from "./types";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,22 +26,19 @@ function parseOptionalDate(value: unknown, field: string, errors: Record<string,
   return date;
 }
 
-function validateDeliveryDates(
+function validateDeliveryFields(
   progress: DealProgress,
-  deliveryStart: Date | null,
-  deliveryEnd: Date | null,
+  customerDeliveryStatus: CustomerDeliveryStatus | null,
+  expectedDeliveryDate: Date | null,
   errors: Record<string, string>,
 ) {
-  if (!DELIVERY_REQUIRED_PROGRESS.includes(progress)) return;
+  if (!DELIVERY_TRACKED_PROGRESS.includes(progress)) return;
 
-  if (!deliveryStart) {
-    errors.deliveryStart = "Delivery start date is required";
+  if (!customerDeliveryStatus) {
+    errors.customerDeliveryStatus = "Delivery status is required for PO Received deals";
   }
-  if (!deliveryEnd) {
-    errors.deliveryEnd = "Delivery end date is required";
-  }
-  if (deliveryStart && deliveryEnd && deliveryEnd < deliveryStart) {
-    errors.deliveryEnd = "Delivery end must be after start";
+  if (!expectedDeliveryDate) {
+    errors.expectedDeliveryDate = "Expected delivery date is required for PO Received deals";
   }
 }
 
@@ -73,6 +71,13 @@ export function validateDealInput(
   ) {
     errors.lostReason = "Invalid lost reason";
   }
+  if (
+    input.customerDeliveryStatus !== undefined &&
+    input.customerDeliveryStatus !== null &&
+    !isEnumValue(input.customerDeliveryStatus, CustomerDeliveryStatus)
+  ) {
+    errors.customerDeliveryStatus = "Invalid delivery status";
+  }
 
   if (input.contactEmail && !EMAIL_REGEX.test(input.contactEmail)) {
     errors.contactEmail = "Invalid email format";
@@ -85,20 +90,31 @@ export function validateDealInput(
     errors.dealTotal = "Deal total must be zero or positive";
   }
 
-  if (progress === "lost" && !input.lostReason) {
-    errors.lostReason = "Lost reason is required";
+  if (progress === "no_response" && !input.lostReason) {
+    errors.lostReason = "Reason is required when marking No Response";
   }
 
   const deliveryStart = parseOptionalDate(input.deliveryStart, "deliveryStart", errors);
   const deliveryEnd = parseOptionalDate(input.deliveryEnd, "deliveryEnd", errors);
   const wonDate = parseOptionalDate(input.wonDate, "wonDate", errors);
-  const nextActionDate = parseOptionalDate(
-    input.nextActionDate,
-    "nextActionDate",
+  const inquiryDate = parseOptionalDate(input.inquiryDate, "inquiryDate", errors);
+  const poDate = parseOptionalDate(input.poDate, "poDate", errors);
+  const expectedDeliveryDate = parseOptionalDate(
+    input.expectedDeliveryDate,
+    "expectedDeliveryDate",
     errors,
   );
 
-  validateDeliveryDates(progress, deliveryStart, deliveryEnd, errors);
+  const customerDeliveryStatus =
+    input.customerDeliveryStatus === undefined
+      ? null
+      : input.customerDeliveryStatus;
+
+  validateDeliveryFields(progress, customerDeliveryStatus, expectedDeliveryDate, errors);
+
+  if (deliveryStart && deliveryEnd && deliveryEnd < deliveryStart) {
+    errors.deliveryEnd = "Delivery end must be after start";
+  }
 
   if (Object.keys(errors).length > 0) {
     return { success: false, errors };
@@ -117,14 +133,16 @@ export function validateDealInput(
       progress,
       wonDate: wonDate?.toISOString() ?? null,
       lostReason: input.lostReason ?? null,
+      customerDeliveryStatus,
+      expectedDeliveryDate: expectedDeliveryDate?.toISOString() ?? null,
       deliveryStart: deliveryStart?.toISOString() ?? null,
       deliveryEnd: deliveryEnd?.toISOString() ?? null,
       deliveryNotes: input.deliveryNotes?.trim() || null,
       poNumber: input.poNumber?.trim() || null,
       dealTotal: input.dealTotal,
       currency: input.currency?.trim() || "USD",
-      nextActionDate: nextActionDate?.toISOString() ?? null,
-      nextActionNote: input.nextActionNote?.trim() || null,
+      inquiryDate: inquiryDate?.toISOString() ?? null,
+      poDate: poDate?.toISOString() ?? null,
       tags: input.tags ?? [],
       notes: input.notes?.trim() || null,
     },

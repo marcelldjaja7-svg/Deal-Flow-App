@@ -13,7 +13,6 @@ const ROUTE_META: { match: (path: string) => boolean; section?: string; label: s
   { match: (p) => p.startsWith("/supplier-directory"), section: "Master Data", label: "Suppliers" },
   { match: (p) => p.startsWith("/products"), section: "Master Data", label: "Products" },
   { match: (p) => p.startsWith("/suppliers"), section: "Operations", label: "Supplier Pipeline" },
-  { match: (p) => p.startsWith("/backlog"), section: "Operations", label: "Backlog" },
   { match: (p) => p.startsWith("/deliveries"), section: "Operations", label: "Deliveries" },
   { match: (p) => p.startsWith("/settings"), label: "Settings" },
 ];

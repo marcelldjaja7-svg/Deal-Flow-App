@@ -29,7 +29,6 @@ type ImportSummary = {
   customers: { created: number; updated: number };
   suppliers: { created: number; updated: number };
   supplierPipeline: { created: number; updated: number };
-  backlog: { created: number; updated: number };
   deliveries: { created: number; updated: number };
   products: { created: number; updated: number };
   errors?: { row: number; sheet: string; message: string }[];
@@ -321,7 +320,7 @@ export function SettingsPage() {
         <h2 className="text-base font-semibold">Excel Import / Export</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Upload a workbook with one or more sheets to import deals, customers, suppliers,
-          pipeline, backlog, deliveries, line items, and products. Single-sheet files are
+          pipeline, deliveries, line items, and products. Single-sheet files are
           treated as Deals.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
@@ -376,7 +375,6 @@ export function SettingsPage() {
                     ["Customers", importSummary.customers],
                     ["Suppliers", importSummary.suppliers],
                     ["Supplier Pipeline", importSummary.supplierPipeline],
-                    ["Backlog", importSummary.backlog],
                     ["Deliveries", importSummary.deliveries],
                     ["Products", importSummary.products],
                   ] as const

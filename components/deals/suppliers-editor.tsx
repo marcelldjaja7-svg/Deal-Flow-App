@@ -5,10 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
 import { SupplierPicker } from "@/components/deals/supplier-picker";
-import { Select } from "@/components/shared/select";
-import { SUPPLIER_STATUS_OPTIONS } from "@/lib/deals/constants";
 import type { DealDetail, LineItemDto, SupplierItemInput } from "@/lib/deals/types";
-import type { SupplierStatus } from "@prisma/client";
 
 type SuppliersEditorProps = {
   dealId: string;
@@ -19,14 +16,11 @@ type SuppliersEditorProps = {
 
 const emptyDraft: SupplierItemInput = {
   supplierName: "",
-  itemDescription: "",
-  status: "waiting_quote",
+  category: "",
 };
 
 export function SuppliersEditor({
   dealId,
-  lineItems,
-  currency,
   onChanged,
 }: SuppliersEditorProps) {
   const [items, setItems] = useState<DealDetail["supplierItems"]>([]);
@@ -52,15 +46,15 @@ export function SuppliersEditor({
   }, [load]);
 
   const addItem = async () => {
-    if (!draft.supplierName.trim() || !draft.itemDescription.trim()) {
-      setError("Supplier and item description are required.");
+    if (!draft.supplierName.trim() || !draft.category.trim()) {
+      setError("Supplier and category are required.");
       return;
     }
     setError(null);
     const response = await fetch(`/api/deals/${dealId}/suppliers`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...draft, currency }),
+      body: JSON.stringify(draft),
     });
     const json = await response.json();
     if (!response.ok) {
@@ -102,7 +96,7 @@ export function SuppliersEditor({
         <p className="text-[13px] text-[var(--color-text-secondary)]">Loading suppliers...</p>
       ) : items.length === 0 && !showAdd ? (
         <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] px-3 py-4 text-center text-[13px] text-[var(--color-text-secondary)]">
-          No suppliers allocated. Add one from the directory.
+          No suppliers allocated. Add one to map categories to suppliers.
         </p>
       ) : (
         <ul className="space-y-2">
@@ -113,7 +107,7 @@ export function SuppliersEditor({
             >
               <div>
                 <p className="font-medium">{item.supplierName}</p>
-                <p className="text-[var(--color-text-secondary)]">{item.itemDescription}</p>
+                <p className="text-[var(--color-text-secondary)]">{item.category}</p>
               </div>
               <button
                 className="text-[12px] text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)]"
@@ -137,39 +131,10 @@ export function SuppliersEditor({
             }
           />
           <Input
-            label="Item / scope"
-            value={draft.itemDescription}
-            onChange={(e) => setDraft({ ...draft, itemDescription: e.target.value })}
-          />
-          {lineItems.length > 0 ? (
-            <Select
-              label="Linked line item (optional)"
-              value={draft.lineItemId ?? ""}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  lineItemId: e.target.value || null,
-                })
-              }
-              options={[
-                { value: "", label: "Whole deal" },
-                ...lineItems.map((li) => ({
-                  value: li.id,
-                  label: `${li.brand} — ${li.itemName}`,
-                })),
-              ]}
-            />
-          ) : null}
-          <Select
-            label="Status"
-            value={draft.status ?? "waiting_quote"}
-            onChange={(e) =>
-              setDraft({ ...draft, status: e.target.value as SupplierStatus })
-            }
-            options={SUPPLIER_STATUS_OPTIONS.map((o) => ({
-              value: o.value,
-              label: o.label,
-            }))}
+            label="Category"
+            value={draft.category}
+            onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+            placeholder="e.g. Footwear, Apparel"
           />
           <div className="flex justify-end gap-2">
             <Button size="sm" type="button" variant="ghost" onClick={() => setShowAdd(false)}>

@@ -16,10 +16,15 @@ datasource db {
 enum DealProgress {
   inquiry
   quote
-  order_received
+  po_received
+  no_response
+}
+
+enum CustomerDeliveryStatus {
+  waiting_for_warehouse
+  preparing_item
   on_delivery
   delivered
-  lost
 }
 
 enum LostReason {
@@ -30,29 +35,6 @@ enum LostReason {
   no_response
   scope_change
   other
-}
-
-enum SupplierStatus {
-  waiting_quote
-  po_issued
-  on_delivery
-  delivered
-}
-
-enum BacklogReason {
-  waiting_quote
-  internal_approval
-  supplier_delay
-  customer_hold
-  budget_pending
-  other
-}
-
-enum BacklogPriority {
-  low
-  medium
-  high
-  critical
 }
 
 enum ActivityActionType {
@@ -108,42 +90,42 @@ enum NotificationDeliveryStatus {
 // ---------------------------------------------------------------------------
 
 model Deal {
-  id              String       @id @default(uuid())
-  companyName     String       @map("company_name")
-  pic             String
-  contactTel      String?      @map("contact_tel")
-  contactEmail    String?      @map("contact_email")
-  location        String?
-  inquiry         String?
-  brand           String?
-  progress        DealProgress @default(inquiry)
-  wonDate         DateTime?    @map("won_date")
-  lostReason      LostReason?  @map("lost_reason")
-  deliveryStart   DateTime?    @map("delivery_start")
-  deliveryEnd     DateTime?    @map("delivery_end")
-  deliveryNotes   String?      @map("delivery_notes")
-  dealTotal       Decimal      @default(0) @map("deal_total")
-  poNumber        String?      @map("po_number")
-  currency        String       @default("USD")
-  nextActionDate  DateTime?    @map("next_action_date")
-  nextActionNote  String?      @map("next_action_note")
-  tags            Json?
-  notes           String?
-  isBacklogged    Boolean      @default(false) @map("is_backlogged")
-  excelRowId      String?      @map("excel_row_id")
-  createdAt       DateTime     @default(now()) @map("created_at")
-  updatedAt       DateTime     @updatedAt @map("updated_at")
+  id                     String                  @id @default(uuid())
+  companyName            String                  @map("company_name")
+  pic                    String
+  contactTel             String?                 @map("contact_tel")
+  contactEmail           String?                 @map("contact_email")
+  location               String?
+  inquiry                String?
+  brand                  String?
+  progress               DealProgress            @default(inquiry)
+  wonDate                DateTime?               @map("won_date")
+  lostReason             LostReason?             @map("lost_reason")
+  customerDeliveryStatus CustomerDeliveryStatus? @map("customer_delivery_status")
+  expectedDeliveryDate   DateTime?               @map("expected_delivery_date")
+  deliveryStart          DateTime?               @map("delivery_start")
+  deliveryEnd            DateTime?               @map("delivery_end")
+  deliveryNotes          String?                 @map("delivery_notes")
+  dealTotal              Decimal                 @default(0) @map("deal_total")
+  poNumber               String?                 @map("po_number")
+  currency               String                  @default("USD")
+  inquiryDate            DateTime?               @map("inquiry_date")
+  poDate                 DateTime?               @map("po_date")
+  tags                   Json?
+  notes                  String?
+  excelRowId             String?                 @map("excel_row_id")
+  createdAt              DateTime                @default(now()) @map("created_at")
+  updatedAt              DateTime                @updatedAt @map("updated_at")
 
-  lineItems         DealLineItem[]
-  supplierItems     SupplierPipelineItem[]
-  backlogItem       BacklogItem?
-  activities        DealActivity[]
-  stageHistory      StageHistory[]
+  lineItems     DealLineItem[]
+  supplierItems SupplierPipelineItem[]
+  activities    DealActivity[]
+  stageHistory  StageHistory[]
 
   @@index([companyName])
   @@index([progress])
-  @@index([deliveryEnd])
-  @@index([isBacklogged])
+  @@index([expectedDeliveryDate])
+  @@index([customerDeliveryStatus])
   @@index([excelRowId])
   @@map("deals")
 }
@@ -165,9 +147,8 @@ model DealLineItem {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  deal            Deal                    @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  product         ProductMaster?          @relation(fields: [productId], references: [id], onDelete: SetNull)
-  supplierItems   SupplierPipelineItem[]
+  deal    Deal           @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  product ProductMaster? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([dealId])
   @@index([productId])
@@ -175,50 +156,38 @@ model DealLineItem {
 }
 
 model SupplierPipelineItem {
-  id                    String         @id @default(uuid())
-  dealId                String?        @map("deal_id")
-  supplierMasterId      String?        @map("supplier_master_id")
-  lineItemId            String?        @map("line_item_id")
-  supplierName          String         @map("supplier_name")
-  itemDescription       String         @map("item_description")
-  status                SupplierStatus @default(waiting_quote)
-  poNumber              String?        @map("po_number")
-  quoteReceivedDate     DateTime?      @map("quote_received_date")
-  poIssuedDate          DateTime?      @map("po_issued_date")
-  expectedDeliveryDate  DateTime?      @map("expected_delivery_date")
-  actualDeliveryDate    DateTime?      @map("actual_delivery_date")
-  qty                   Decimal?
-  amount                Decimal?
-  currency              String?
-  notes                 String?
-  createdAt             DateTime       @default(now()) @map("created_at")
-  updatedAt             DateTime       @updatedAt @map("updated_at")
+  id               String   @id @default(uuid())
+  dealId           String?  @map("deal_id")
+  supplierMasterId String?  @map("supplier_master_id")
+  supplierName     String   @map("supplier_name")
+  category         String
+  poNumber         String?  @map("po_number")
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   deal           Deal?           @relation(fields: [dealId], references: [id], onDelete: SetNull)
   supplierMaster SupplierMaster? @relation(fields: [supplierMasterId], references: [id], onDelete: SetNull)
-  lineItem       DealLineItem?   @relation(fields: [lineItemId], references: [id], onDelete: SetNull)
 
   @@index([dealId])
   @@index([supplierMasterId])
-  @@index([lineItemId])
-  @@index([status])
   @@index([supplierName])
+  @@index([category])
   @@map("supplier_pipeline_items")
 }
 
 model SupplierMaster {
-  id           String         @id @default(uuid())
-  companyName  String         @map("company_name")
+  id           String   @id @default(uuid())
+  companyName  String   @map("company_name")
   pic          String?
-  contactTel   String?        @map("contact_tel")
-  contactEmail String?        @map("contact_email")
+  contactTel   String?  @map("contact_tel")
+  contactEmail String?  @map("contact_email")
   location     String?
   inquiry      String?
   brand        String?
-  progress     SupplierStatus @default(waiting_quote)
   notes        String?
-  createdAt    DateTime       @default(now()) @map("created_at")
-  updatedAt    DateTime       @updatedAt @map("updated_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   pipelineItems SupplierPipelineItem[]
 
@@ -227,20 +196,21 @@ model SupplierMaster {
 }
 
 model ProductMaster {
-  id            String   @id @default(uuid())
-  sku           String?  @unique
-  name          String
-  brand         String
-  category      String?
-  description   String?
-  unitOfMeasure String   @default("pcs") @map("unit_of_measure")
-  listPrice     Decimal? @map("list_price")
-  costPrice     Decimal? @map("cost_price")
-  currency      String   @default("USD")
-  isActive      Boolean  @default(true) @map("is_active")
-  notes         String?
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  id                 String   @id @default(uuid())
+  sku                String?  @unique
+  name               String
+  brand              String
+  category           String?
+  description        String?
+  unitOfMeasure      String   @default("pcs") @map("unit_of_measure")
+  listPrice          Decimal? @map("list_price")
+  costPrice          Decimal? @map("cost_price")
+  unitCostSampleCount Int     @default(0) @map("unit_cost_sample_count")
+  currency           String   @default("USD")
+  isActive           Boolean  @default(true) @map("is_active")
+  notes              String?
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
 
   lineItems DealLineItem[]
 
@@ -248,24 +218,6 @@ model ProductMaster {
   @@index([name])
   @@index([category])
   @@map("product_masters")
-}
-
-model BacklogItem {
-  id            String          @id @default(uuid())
-  dealId        String          @unique @map("deal_id")
-  reason        BacklogReason
-  priority      BacklogPriority @default(medium)
-  notes         String?
-  followUpDate  DateTime?       @map("follow_up_date")
-  owner         String?
-  createdAt     DateTime        @default(now()) @map("created_at")
-  resolvedAt    DateTime?       @map("resolved_at")
-
-  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
-
-  @@index([priority])
-  @@index([followUpDate])
-  @@map("backlog_items")
 }
 
 model DealActivity {

@@ -1,5 +1,4 @@
 import type { NextRequest } from "next/server";
-import { SupplierStatus } from "@prisma/client";
 
 import { jsonError, jsonOk } from "@/lib/api-response";
 import {
@@ -10,14 +9,8 @@ import {
 export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
-    const progress = params.get("progress");
     const result = await listSupplierMasters({
       search: params.get("search") ?? undefined,
-      progress:
-        progress &&
-        Object.values(SupplierStatus).includes(progress as SupplierStatus)
-          ? (progress as SupplierStatus)
-          : undefined,
     });
     return jsonOk(result);
   } catch (error) {

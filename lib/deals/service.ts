@@ -5,7 +5,6 @@ import prisma from "@/lib/prisma";
 import {
   CLOSED_DEAL_PROGRESS,
   DEFAULT_DEAL_SORT,
-  ISSUED_SUPPLIER_STATUSES,
   SORTABLE_DEAL_FIELDS,
   WON_DEAL_PROGRESS,
 } from "./constants";
@@ -73,14 +72,16 @@ function buildDealData(input: DealInput): Prisma.DealUncheckedCreateInput {
       WON_DEAL_PROGRESS.includes(progress)
         ? toDate(input.wonDate) ?? new Date()
         : toDate(input.wonDate),
-    lostReason: progress === "lost" ? input.lostReason ?? null : input.lostReason ?? null,
+    lostReason: progress === "no_response" ? input.lostReason ?? null : input.lostReason ?? null,
+    customerDeliveryStatus: input.customerDeliveryStatus ?? null,
+    expectedDeliveryDate: toDate(input.expectedDeliveryDate),
     deliveryStart: toDate(input.deliveryStart),
     deliveryEnd: toDate(input.deliveryEnd),
     deliveryNotes: input.deliveryNotes,
     poNumber: input.poNumber?.trim() || null,
     currency: input.currency ?? "USD",
-    nextActionDate: toDate(input.nextActionDate),
-    nextActionNote: input.nextActionNote,
+    inquiryDate: toDate(input.inquiryDate),
+    poDate: toDate(input.poDate),
     tags: input.tags ?? [],
     notes: input.notes,
     ...(input.dealTotal !== undefined ? { dealTotal: input.dealTotal } : {}),
@@ -97,11 +98,11 @@ export async function listDeals(query: DealListQuery): Promise<DealListResponse>
 
   const where: Prisma.DealWhereInput = {};
 
-  if (!query.includeBacklogged) {
-    where.isBacklogged = false;
-  }
   if (query.progress) {
     where.progress = query.progress;
+  }
+  if (query.customerDeliveryStatus) {
+    where.customerDeliveryStatus = query.customerDeliveryStatus;
   }
   if (query.search?.trim()) {
     const search = query.search.trim();
@@ -215,6 +216,14 @@ export async function updateDeal(id: string, input: Partial<DealInput>) {
         : existing.wonDate?.toISOString() ?? null,
     lostReason:
       input.lostReason !== undefined ? input.lostReason : existing.lostReason,
+    customerDeliveryStatus:
+      input.customerDeliveryStatus !== undefined
+        ? input.customerDeliveryStatus
+        : existing.customerDeliveryStatus,
+    expectedDeliveryDate:
+      input.expectedDeliveryDate !== undefined
+        ? input.expectedDeliveryDate
+        : existing.expectedDeliveryDate?.toISOString() ?? null,
     deliveryStart:
       input.deliveryStart !== undefined
         ? input.deliveryStart
@@ -230,14 +239,14 @@ export async function updateDeal(id: string, input: Partial<DealInput>) {
     dealTotal:
       input.dealTotal !== undefined ? input.dealTotal : Number(existing.dealTotal),
     currency: input.currency ?? existing.currency,
-    nextActionDate:
-      input.nextActionDate !== undefined
-        ? input.nextActionDate
-        : existing.nextActionDate?.toISOString() ?? null,
-    nextActionNote:
-      input.nextActionNote !== undefined
-        ? input.nextActionNote
-        : existing.nextActionNote,
+    inquiryDate:
+      input.inquiryDate !== undefined
+        ? input.inquiryDate
+        : existing.inquiryDate?.toISOString() ?? null,
+    poDate:
+      input.poDate !== undefined
+        ? input.poDate
+        : existing.poDate?.toISOString() ?? null,
     tags:
       input.tags ??
       (Array.isArray(existing.tags)
@@ -281,22 +290,6 @@ export async function deleteDeal(id: string) {
   const existing = await prisma.deal.findUnique({ where: { id } });
   if (!existing) {
     return { success: false as const, errors: { general: "Deal not found" } };
-  }
-
-  const issuedSupplierCount = await prisma.supplierPipelineItem.count({
-    where: {
-      dealId: id,
-      status: { in: ISSUED_SUPPLIER_STATUSES },
-    },
-  });
-
-  if (issuedSupplierCount > 0) {
-    return {
-      success: false as const,
-      errors: {
-        general: "Deal has issued supplier POs. Resolve or reassign suppliers before deleting.",
-      },
-    };
   }
 
   await prisma.deal.delete({ where: { id } });

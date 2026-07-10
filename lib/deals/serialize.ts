@@ -6,7 +6,11 @@ import type {
   SupplierPipelineItem,
 } from "@prisma/client";
 
-import { getDeliveryStatusLabel } from "./delivery-status";
+import {
+  calculateEtaDays,
+  formatEtaLabel,
+  getCustomerDeliveryStatusLabel,
+} from "./delivery-status";
 import type {
   ActivityDto,
   DealListItem,
@@ -66,6 +70,8 @@ export function serializeDeal(
     totalAmount: Number(item.totalAmount),
   }));
 
+  const etaDays = calculateEtaDays(deal.expectedDeliveryDate);
+
   return {
     id: deal.id,
     companyName: deal.companyName,
@@ -78,6 +84,10 @@ export function serializeDeal(
     progress: deal.progress,
     wonDate: toIsoDate(deal.wonDate),
     lostReason: deal.lostReason,
+    customerDeliveryStatus: deal.customerDeliveryStatus,
+    expectedDeliveryDate: toIsoDate(deal.expectedDeliveryDate),
+    etaDays,
+    etaLabel: formatEtaLabel(etaDays),
     deliveryStart: toIsoDate(deal.deliveryStart),
     deliveryEnd: toIsoDate(deal.deliveryEnd),
     deliveryNotes: deal.deliveryNotes,
@@ -90,16 +100,12 @@ export function serializeDeal(
     lineItemCount: lineItems.length,
     primaryLineItemId: lineItems[0]?.id ?? null,
     lineItems: lineItemSummaries,
-    deliveryStatus: getDeliveryStatusLabel({
-      progress: deal.progress,
-      deliveryEnd: deal.deliveryEnd,
-    }),
+    deliveryStatus: getCustomerDeliveryStatusLabel(deal.customerDeliveryStatus),
     currency: deal.currency,
-    nextActionDate: toIsoDate(deal.nextActionDate),
-    nextActionNote: deal.nextActionNote,
+    inquiryDate: toIsoDate(deal.inquiryDate),
+    poDate: toIsoDate(deal.poDate),
     tags: parseTags(deal.tags),
     notes: deal.notes,
-    isBacklogged: deal.isBacklogged,
     createdAt: deal.createdAt.toISOString(),
     updatedAt: deal.updatedAt.toISOString(),
   };
@@ -124,6 +130,9 @@ export function serializeLineItem(
     currency: item.currency,
     sortOrder: item.sortOrder,
     notes: item.notes,
+    unitCost: item.product?.costPrice !== null && item.product?.costPrice !== undefined
+      ? Number(item.product.costPrice)
+      : null,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   };
@@ -136,18 +145,9 @@ export function serializeSupplierItem(
     id: item.id,
     dealId: item.dealId,
     supplierMasterId: item.supplierMasterId,
-    lineItemId: item.lineItemId,
     supplierName: item.supplierName,
-    itemDescription: item.itemDescription,
-    status: item.status,
+    category: item.category,
     poNumber: item.poNumber,
-    quoteReceivedDate: toIsoDate(item.quoteReceivedDate),
-    poIssuedDate: toIsoDate(item.poIssuedDate),
-    expectedDeliveryDate: toIsoDate(item.expectedDeliveryDate),
-    actualDeliveryDate: toIsoDate(item.actualDeliveryDate),
-    qty: item.qty !== null ? Number(item.qty) : null,
-    amount: item.amount !== null ? Number(item.amount) : null,
-    currency: item.currency,
     notes: item.notes,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),

@@ -2,7 +2,6 @@ import Link from "next/link";
 
 const OPERATIONS_LINKS = [
   { href: "/suppliers", label: "Supplier Pipeline" },
-  { href: "/backlog", label: "Backlog" },
   { href: "/deliveries", label: "Deliveries" },
 ] as const;
 

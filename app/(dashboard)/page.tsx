@@ -10,9 +10,7 @@ import { KpiCard } from "@/components/shared/kpi-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusPill } from "@/components/shared/status-pill";
 import {
-  BACKLOG_REASON_LABELS,
   DEAL_PROGRESS_LABELS,
-  SUPPLIER_STATUS_LABELS,
 } from "@/lib/deals/constants";
 import { getDashboardData } from "@/lib/dashboard/service";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -74,9 +72,9 @@ export default async function DashboardPage() {
           subtext={`${data.kpis.won90d} won · ${data.kpis.lost90d} lost`}
         />
         <KpiCard
-          label="Backlog"
-          value={data.kpis.backlogCount}
-          subtext="Blocked or deprioritized"
+          label="PO Received"
+          value={data.kpis.wonThisMonth.count}
+          subtext="Active fulfillment"
         />
       </div>
 
@@ -94,12 +92,12 @@ export default async function DashboardPage() {
         <KpiCard
           label="Needs Attention"
           value={data.kpis.needsAttention}
-          subtext={`${data.kpis.overdueActions} overdue follow-ups`}
+          subtext={`${data.kpis.overdueInquiries} overdue inquiries`}
         />
         <KpiCard
           label="In Delivery"
           value={data.kpis.inDelivery}
-          subtext="Won or fulfillment stage"
+          subtext="On delivery to customer"
         />
       </div>
 
@@ -247,8 +245,8 @@ export default async function DashboardPage() {
                     </p>
                   </div>
                   <span className="shrink-0 text-xs text-[var(--color-text-tertiary)]">
-                    {deal.nextActionDate
-                      ? formatDate(deal.nextActionDate)
+                    {deal.inquiryDate
+                      ? formatDate(deal.inquiryDate)
                       : formatDate(deal.updatedAt)}
                   </span>
                 </li>
@@ -258,52 +256,22 @@ export default async function DashboardPage() {
         </DashboardPanel>
 
         <DashboardPanel title="Supplier Pipeline" href="/suppliers">
-          <div className="mb-4 grid grid-cols-2 gap-2">
-            {data.supplierBreakdown.map((item) => (
-              <div
-                key={item.status}
-                className="rounded-lg bg-[var(--color-bg-secondary)] px-3 py-2"
-              >
-                <p className="text-lg font-semibold text-[var(--color-text-primary)]">
-                  {item.count}
-                </p>
-                <p className="text-xs text-[var(--color-text-secondary)]">
-                  {item.label}
-                </p>
-              </div>
-            ))}
-          </div>
-          {data.stuckSuppliers.length === 0 ? (
-            <p className="text-sm text-[var(--color-text-secondary)]">
-              No supplier items stuck over 7 days.
-            </p>
-          ) : (
-            <ul className="space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
-              {data.stuckSuppliers.map((item) => (
-                <li key={item.id} className="text-sm">
-                  <p className="font-medium text-[var(--color-text-primary)]">
-                    {item.supplierName}
-                  </p>
-                  <p className="text-xs text-[var(--color-text-secondary)]">
-                    {item.dealCompany ?? "No deal"} · {item.daysInStatus}d in{" "}
-                    {SUPPLIER_STATUS_LABELS[item.status]}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
+          <p className="text-sm text-[var(--color-text-secondary)]">
+            {data.kpis.activeSuppliers} supplier allocations across open deals.
+            View GPM and unit costs in the pipeline tab.
+          </p>
         </DashboardPanel>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <DashboardPanel title="Upcoming Follow-ups" href="/deals">
+        <DashboardPanel title="Upcoming Inquiries" href="/deals">
           <ul className="space-y-3">
-            {data.upcomingFollowUps.length === 0 ? (
+            {data.upcomingInquiries.length === 0 ? (
               <li className="text-sm text-[var(--color-text-secondary)]">
-                No follow-ups scheduled in the next 14 days.
+                No inquiry dates in the next 14 days.
               </li>
             ) : (
-              data.upcomingFollowUps.map((deal) => (
+              data.upcomingInquiries.map((deal) => (
                 <li
                   key={deal.id}
                   className="flex items-start justify-between gap-3 text-sm"
@@ -316,7 +284,7 @@ export default async function DashboardPage() {
                       {deal.companyName}
                     </Link>
                     <p className="text-[var(--color-text-secondary)]">
-                      {deal.nextActionNote ?? deal.brand ?? "—"}
+                      {deal.brand ?? "—"}
                     </p>
                   </div>
                   <span className="shrink-0 text-xs text-[var(--color-text-tertiary)]">
@@ -352,53 +320,11 @@ export default async function DashboardPage() {
                       {deal.companyName}
                     </Link>
                     <p className="text-[var(--color-text-secondary)]">
-                      {deal.brand ?? "—"} · {formatDate(deal.deliveryEnd)}
+                      {deal.brand ?? "—"} · {formatDate(deal.expectedDeliveryDate)} · {deal.etaLabel}
                     </p>
                   </div>
-                  <span
-                    className={
-                      deal.daysRemaining !== null && deal.daysRemaining < 0
-                        ? "text-[var(--color-danger)]"
-                        : deal.daysRemaining !== null && deal.daysRemaining <= 7
-                          ? "text-[var(--color-warning)]"
-                          : "text-[var(--color-text-secondary)]"
-                    }
-                  >
-                    {deal.daysRemaining !== null && deal.daysRemaining < 0
-                      ? `${Math.abs(deal.daysRemaining)}d overdue`
-                      : `${deal.daysRemaining}d`}
-                  </span>
-                </li>
-              ))
-            )}
-          </ul>
-        </DashboardPanel>
-
-        <DashboardPanel title="Backlog Highlights" href="/backlog">
-          <ul className="space-y-3">
-            {data.backlogHighlights.length === 0 ? (
-              <li className="text-sm text-[var(--color-text-secondary)]">
-                No items in backlog.
-              </li>
-            ) : (
-              data.backlogHighlights.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 text-sm"
-                >
-                  <div>
-                    <Link
-                      href={`/deals?deal=${item.dealId}`}
-                      className="font-medium text-[var(--color-text-primary)] hover:text-[var(--color-accent)]"
-                    >
-                      {item.companyName}
-                    </Link>
-                    <p className="text-[var(--color-text-secondary)]">
-                      {BACKLOG_REASON_LABELS[item.reason]} · {item.priority}
-                    </p>
-                  </div>
-                  <span className="text-[var(--color-text-tertiary)]">
-                    {formatDate(item.followUpDate)}
+                  <span className="text-[var(--color-text-secondary)]">
+                    {deal.etaLabel}
                   </span>
                 </li>
               ))

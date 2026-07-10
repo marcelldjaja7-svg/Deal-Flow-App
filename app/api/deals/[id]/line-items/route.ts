@@ -19,7 +19,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return jsonError("Failed to create line item", status, result.errors);
     }
 
-    return jsonOk({ data: result.data, deal: result.deal, warnings: result.warnings }, { status: 201 });
+    return jsonOk({ data: result.data, deal: result.deal }, { status: 201 });
   } catch (error) {
     console.error("POST /api/deals/[id]/line-items failed:", error);
     return jsonError("Failed to create line item", 500);

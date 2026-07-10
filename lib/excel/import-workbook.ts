@@ -1,16 +1,12 @@
 import * as XLSX from "xlsx";
 
-import { assertBacklogConsistency } from "@/lib/backlog/consistency";
-import { upsertBacklogForDeal } from "@/lib/backlog/service";
 import prisma from "@/lib/prisma";
 import {
   emptyResult,
   findSheet,
   getRowValue,
-  mapBacklogPriority,
-  mapBacklogReason,
+  mapCustomerDeliveryStatus,
   mapProgress,
-  mapSupplierStatus,
   mergeResults,
   parseDate,
   parseNumber,
@@ -43,7 +39,6 @@ export type WorkbookImportSummary = {
   customers: SheetImportResult;
   suppliers: SheetImportResult;
   supplierPipeline: SheetImportResult;
-  backlog: SheetImportResult;
   deliveries: SheetImportResult;
   products: SheetImportResult;
   sheetsFound: string[];
@@ -118,14 +113,24 @@ async function importDealsSheet(
         resolveField(row, columnMapping, "poNumber", ["PO Number", "PO#"]) || null,
       deliveryNotes:
         resolveField(row, columnMapping, "deliveryNotes", ["Delivery Notes"]) || null,
-      deliveryStart: parseDate(
-        resolveField(row, columnMapping, "deliveryStart", ["Delivery Start"]),
+      inquiryDate: parseDate(
+        resolveField(row, columnMapping, "inquiryDate", [
+          "Inquiry Date",
+          "Next Action Date",
+        ]),
       ),
-      deliveryEnd: parseDate(
-        resolveField(row, columnMapping, "deliveryEnd", [
+      poDate: parseDate(resolveField(row, columnMapping, "poDate", ["PO Date"])),
+      expectedDeliveryDate: parseDate(
+        resolveField(row, columnMapping, "expectedDeliveryDate", [
+          "Expected Delivery Date",
           "Delivery End",
           "Delivery Date",
         ]),
+      ),
+      customerDeliveryStatus: mapCustomerDeliveryStatus(
+        resolveField(row, columnMapping, "customerDeliveryStatus", [
+          "Delivery Status",
+        ]) || "",
       ),
       excelRowId,
     };
@@ -352,9 +357,6 @@ async function importSuppliersSheet(
       location: getRowValue(row, ["Location", "Project Location"]) || null,
       inquiry: getRowValue(row, ["Inquiry", "Products"]) || null,
       brand: getRowValue(row, ["Brand"]) || null,
-      progress: mapSupplierStatus(
-        getRowValue(row, ["Status", "Progress"]) || "waiting_quote",
-      ),
       notes: getRowValue(row, ["Notes"]) || null,
     };
 
@@ -394,18 +396,19 @@ async function importSupplierPipelineSheet(
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const supplierName = getRowValue(row, ["Supplier", "Supplier Name"]);
-    const itemDescription = getRowValue(row, [
+    const category = getRowValue(row, [
+      "Category",
       "Item",
       "Item Description",
       "Description",
     ]);
     const companyName = getRowValue(row, ["Company Name", "Deal", "Customer"]);
 
-    if (!supplierName || !itemDescription) {
+    if (!supplierName || !category) {
       result.errors.push({
         row: i + 2,
         sheet: sheetName,
-        message: "Supplier and Item Description are required",
+        message: "Supplier and Category are required",
       });
       continue;
     }
@@ -418,15 +421,9 @@ async function importSupplierPipelineSheet(
 
     const data = {
       supplierName,
-      itemDescription,
+      category,
       dealId,
-      status: mapSupplierStatus(getRowValue(row, ["Status"]) || "waiting_quote"),
       poNumber: getRowValue(row, ["PO Number", "PO#"]) || null,
-      qty: parseNumber(getRowValue(row, ["Qty", "Quantity"])),
-      amount: parseNumber(getRowValue(row, ["Amount", "Value"])),
-      expectedDeliveryDate: parseDate(
-        getRowValue(row, ["Expected Delivery", "Delivery Date"]),
-      ),
       notes: getRowValue(row, ["Notes"]) || null,
     };
 
@@ -444,80 +441,6 @@ async function importSupplierPipelineSheet(
         row: i + 2,
         sheet: sheetName,
         message: "Failed to import pipeline item",
-      });
-    }
-  }
-
-  return result;
-}
-
-async function importBacklogSheet(
-  rows: Record<string, string>[],
-  sheetName: string,
-): Promise<SheetImportResult> {
-  const result = emptyResult();
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    const companyName = getRowValue(row, ["Company Name", "Company", "Deal"]);
-
-    if (!companyName) {
-      result.errors.push({
-        row: i + 2,
-        sheet: sheetName,
-        message: "Company Name is required",
-      });
-      continue;
-    }
-
-    const deal = await findDealByCompany(companyName);
-    if (!deal) {
-      result.errors.push({
-        row: i + 2,
-        sheet: sheetName,
-        message: `Deal not found: ${companyName}`,
-      });
-      continue;
-    }
-
-    const backlogData = {
-      reason: mapBacklogReason(getRowValue(row, ["Reason"]) || "other"),
-      priority: mapBacklogPriority(getRowValue(row, ["Priority"]) || "medium"),
-      notes: getRowValue(row, ["Notes"]) || null,
-      followUpDate: parseDate(getRowValue(row, ["Follow Up Date", "Follow-up"])),
-      owner: getRowValue(row, ["Owner"]) || null,
-    };
-
-    try {
-      const hadActive = await prisma.backlogItem.findFirst({
-        where: { dealId: deal.id, resolvedAt: null },
-      });
-
-      await prisma.$transaction(async (tx) => {
-        await upsertBacklogForDeal(
-          {
-            dealId: deal.id,
-            reason: backlogData.reason,
-            priority: backlogData.priority,
-            notes: backlogData.notes,
-            followUpDate: backlogData.followUpDate,
-            owner: backlogData.owner,
-          },
-          { tx, logActivity: true },
-        );
-      });
-      await assertBacklogConsistency(deal.id);
-
-      if (hadActive) {
-        result.updated++;
-      } else {
-        result.created++;
-      }
-    } catch {
-      result.errors.push({
-        row: i + 2,
-        sheet: sheetName,
-        message: "Failed to import backlog item",
       });
     }
   }
@@ -554,24 +477,23 @@ async function importDeliveriesSheet(
       continue;
     }
 
-    const deliveryStart = parseDate(getRowValue(row, ["Delivery Start"]));
-    const deliveryEnd = parseDate(
-      getRowValue(row, ["Delivery End", "Due Date", "Delivery Date"]),
+    const expectedDeliveryDate = parseDate(
+      getRowValue(row, ["Expected Delivery Date", "Delivery End", "Due Date"]),
+    );
+    const customerDeliveryStatus = mapCustomerDeliveryStatus(
+      getRowValue(row, ["Delivery Status"]) || "",
     );
 
     try {
       await prisma.deal.update({
         where: { id: deal.id },
         data: {
-          deliveryStart: deliveryStart ?? deal.deliveryStart,
-          deliveryEnd: deliveryEnd ?? deal.deliveryEnd,
+          expectedDeliveryDate: expectedDeliveryDate ?? deal.expectedDeliveryDate,
+          customerDeliveryStatus:
+            customerDeliveryStatus ?? deal.customerDeliveryStatus,
           deliveryNotes:
             getRowValue(row, ["Delivery Notes", "Notes"]) || deal.deliveryNotes,
-          progress: deliveryEnd
-            ? mapProgress(
-                getRowValue(row, ["Progress"]) || "on_delivery",
-              )
-            : deal.progress,
+          progress: expectedDeliveryDate ? "po_received" : deal.progress,
         },
       });
       result.updated++;
@@ -682,7 +604,6 @@ export async function importWorkbookFromBuffer(
     "pipeline",
     "procurement",
   ]);
-  const backlogSheet = findSheet(sheetNames, ["backlog"]);
   const deliveriesSheet = findSheet(sheetNames, [
     "deliveries",
     "delivery",
@@ -740,11 +661,6 @@ export async function importWorkbookFromBuffer(
     : emptyResult();
   if (pipelineSheet) sheetsFound.push(pipelineSheet);
 
-  const backlog = backlogSheet
-    ? await importBacklogSheet(readSheetRows(workbook, backlogSheet), backlogSheet)
-    : emptyResult();
-  if (backlogSheet) sheetsFound.push(backlogSheet);
-
   const deliveries = deliveriesSheet
     ? await importDeliveriesSheet(
         readSheetRows(workbook, deliveriesSheet),
@@ -767,7 +683,6 @@ export async function importWorkbookFromBuffer(
     customers,
     suppliers,
     supplierPipeline,
-    backlog,
     deliveries,
     products,
   );
@@ -787,7 +702,6 @@ export async function importWorkbookFromBuffer(
     customers,
     suppliers,
     supplierPipeline,
-    backlog,
     deliveries,
     products,
     sheetsFound,

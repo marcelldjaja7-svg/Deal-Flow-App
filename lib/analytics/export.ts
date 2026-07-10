@@ -51,15 +51,10 @@ export async function renderAnalyticsPdfBuffer(periodDays = 90): Promise<Buffer>
       doc.text(`  ${r.label}: ${r.count}`);
     }
 
-    doc.moveDown().fontSize(14).text("Backlog Aging");
-    for (const b of data.agingBuckets) {
-      doc.fontSize(10).text(`${b.label}: ${b.count} items`);
-    }
-
-    doc.moveDown().fontSize(14).text("Supplier Scorecard");
+    doc.moveDown().fontSize(14).text("Supplier Coverage");
     for (const s of data.supplierScorecard.slice(0, 12)) {
       doc.fontSize(10).text(
-        `${s.supplierName}: ${s.totalItems} items, on-time ${s.onTimePercent ?? "—"}%`,
+        `${s.supplierName}: ${s.totalItems} pipeline rows, ${s.linkedDeals} deals`,
       );
     }
 

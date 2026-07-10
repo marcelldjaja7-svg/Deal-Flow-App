@@ -3,7 +3,6 @@ import { listCustomerMasterData } from "@/lib/customers/service";
 import { listSupplierMasters } from "@/lib/supplier-masters/service";
 import {
   EXCEL_DEAL_COLUMN_LABELS,
-  SUPPLIER_STATUS_LABELS,
 } from "@/lib/deals/constants";
 import { formatCurrency, formatDate } from "@/lib/format";
 
@@ -62,10 +61,9 @@ export function renderReportEmail(data: ReportData, appUrl: string) {
         supplier.pic ?? "—",
         supplier.contactTel ?? "—",
         supplier.location ?? "—",
-        String(supplier.ordersGiven),
-        formatCurrency(supplier.ordersGivenValue),
-        String(supplier.activePos),
-        SUPPLIER_STATUS_LABELS[supplier.progress],
+        String(supplier.pipelineItemCount),
+        String(supplier.linkedDeals),
+        supplier.categories.join(", ") || "—",
       ]),
     )
     .join("");
@@ -86,13 +84,13 @@ export function renderReportEmail(data: ReportData, appUrl: string) {
           ${tableRow(["Open deals", `${dashboard.kpis.openDeals.count} (${formatCurrency(dashboard.kpis.openDeals.value)})`])}
           ${tableRow(["Won this month", `${dashboard.kpis.wonThisMonth.count} (${formatCurrency(dashboard.kpis.wonThisMonth.value)})`])}
           ${tableRow(["Win rate (90d)", `${dashboard.kpis.winRate}%`])}
-          ${tableRow(["Backlog", String(dashboard.kpis.backlogCount)])}
+          ${tableRow(["PO Received", String(dashboard.kpis.wonThisMonth.count)])}
           ${tableRow(["Needs attention", String(dashboard.kpis.needsAttention)])}
           ${tableRow(["Active suppliers", String(dashboard.kpis.activeSuppliers)])}
           ${tableRow(["Orders received (customers)", String(customerSummary.totalOrdersReceived)])}
           ${tableRow(["Received value", formatCurrency(customerSummary.totalOrdersReceivedValue)])}
-          ${tableRow(["Orders given (suppliers)", String(supplierSummary.totalOrdersGiven)])}
-          ${tableRow(["Given value", formatCurrency(supplierSummary.totalOrdersGivenValue)])}
+          ${tableRow(["Pipeline rows (suppliers)", String(supplierSummary.totalPipelineItems)])}
+          ${tableRow(["Linked deals (suppliers)", String(supplierSummary.totalLinkedDeals)])}
         </table>
 
         <h2 style="margin:0 0 12px;font-size:16px;">Pipeline Funnel</h2>
@@ -127,10 +125,9 @@ export function renderReportEmail(data: ReportData, appUrl: string) {
             "PIC",
             "Contact Tel",
             "Project Location",
-            "Orders Given",
-            "Given Value",
-            "Active POs",
-            "Progress",
+            "Pipeline Rows",
+            "Linked Deals",
+            "Categories",
           ])}
           ${supplierRows || tableRow(["No supplier records", "—", "—", "—", "—", "—", "—", "—"])}
         </table>

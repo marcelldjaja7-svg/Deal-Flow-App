@@ -22,8 +22,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return jsonOk({
       data: result.data,
       deal: result.deal,
-      suggestPromoteBacklog: result.suggestPromoteBacklog,
-      suggestProgressOnDelivery: result.suggestProgressOnDelivery,
     });
   } catch (error) {
     console.error("PATCH /api/deals/[id]/suppliers/[supplierId] failed:", error);

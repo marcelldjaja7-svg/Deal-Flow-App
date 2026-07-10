@@ -8,7 +8,6 @@ import { NavIcon } from "@/components/layout/nav-icons";
 
 type NavBadges = {
   deliveries: number;
-  backlog: number;
   suppliers: number;
 };
 
@@ -23,7 +22,6 @@ type NavItem = {
     | "products"
     | "supplier-directory"
     | "suppliers"
-    | "backlog"
     | "deliveries"
     | "settings";
   badgeKey?: keyof NavBadges;
@@ -52,7 +50,6 @@ const pipelineNav: NavItem[] = [
     icon: "suppliers",
     badgeKey: "suppliers",
   },
-  { href: "/backlog", label: "Backlog", icon: "backlog", badgeKey: "backlog" },
   {
     href: "/deliveries",
     label: "Deliveries",

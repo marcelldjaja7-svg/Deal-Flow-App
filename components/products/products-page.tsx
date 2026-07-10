@@ -330,7 +330,7 @@ export function ProductsPage() {
               onChange={(e) => setForm({ ...form, listPrice: e.target.value })}
             />
             <Input
-              label="Cost Price"
+              label="Unit Cost (avg)"
               type="number"
               value={form.costPrice}
               onChange={(e) => setForm({ ...form, costPrice: e.target.value })}

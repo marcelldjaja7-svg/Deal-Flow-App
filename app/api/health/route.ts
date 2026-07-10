@@ -3,10 +3,15 @@ import prisma from "@/lib/prisma";
 
 export async function GET() {
   try {
-    const [dealCount, supplierCount, backlogCount] = await Promise.all([
+    const [dealCount, supplierCount, deliveryCount] = await Promise.all([
       prisma.deal.count(),
       prisma.supplierPipelineItem.count(),
-      prisma.backlogItem.count({ where: { resolvedAt: null } }),
+      prisma.deal.count({
+        where: {
+          progress: "po_received",
+          customerDeliveryStatus: { not: "delivered" },
+        },
+      }),
     ]);
 
     return NextResponse.json({
@@ -15,7 +20,7 @@ export async function GET() {
       counts: {
         deals: dealCount,
         supplierPipelineItems: supplierCount,
-        activeBacklogItems: backlogCount,
+        activeDeliveries: deliveryCount,
       },
     });
   } catch (error) {

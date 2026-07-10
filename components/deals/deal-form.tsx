@@ -1,6 +1,6 @@
 "use client";
 
-import type { DealProgress, LostReason } from "@prisma/client";
+import type { CustomerDeliveryStatus, DealProgress, LostReason } from "@prisma/client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -11,10 +11,12 @@ import { LineItemsEditor } from "@/components/deals/line-items-editor";
 import { SuppliersEditor } from "@/components/deals/suppliers-editor";
 import { Select } from "@/components/shared/select";
 import {
+  CUSTOMER_DELIVERY_STATUS_OPTIONS,
   DEAL_PROGRESS_OPTIONS,
-  DELIVERY_REQUIRED_PROGRESS,
+  DELIVERY_TRACKED_PROGRESS,
   LOST_REASON_OPTIONS,
 } from "@/lib/deals/constants";
+import { formatEtaLabel } from "@/lib/deals/delivery-status";
 import type { DealInput, DealListItem, LineItemDto } from "@/lib/deals/types";
 
 type SimilarDeal = {
@@ -69,13 +71,15 @@ export function DealForm({
           progress: initial.progress,
           wonDate: initial.wonDate,
           lostReason: initial.lostReason,
+          customerDeliveryStatus: initial.customerDeliveryStatus,
+          expectedDeliveryDate: initial.expectedDeliveryDate,
           deliveryStart: initial.deliveryStart,
           deliveryEnd: initial.deliveryEnd,
           deliveryNotes: initial.deliveryNotes ?? "",
           poNumber: initial.poNumber ?? "",
           currency: initial.currency,
-          nextActionDate: initial.nextActionDate,
-          nextActionNote: initial.nextActionNote ?? "",
+          inquiryDate: initial.inquiryDate,
+          poDate: initial.poDate,
           tags: initial.tags,
           notes: initial.notes ?? "",
         }
@@ -138,9 +142,19 @@ export function DealForm({
     await onSubmit(form);
   };
 
-  const showDeliveryFields = DELIVERY_REQUIRED_PROGRESS.includes(
+  const showDeliveryFields = DELIVERY_TRACKED_PROGRESS.includes(
     form.progress ?? "inquiry",
   );
+
+  const etaPreview = form.expectedDeliveryDate
+    ? formatEtaLabel(
+        Math.ceil(
+          (new Date(form.expectedDeliveryDate).setHours(0, 0, 0, 0) -
+            new Date().setHours(0, 0, 0, 0)) /
+            (24 * 60 * 60 * 1000),
+        ),
+      )
+    : "—";
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
@@ -265,9 +279,9 @@ export function DealForm({
         error={errors.progress}
       />
 
-      {form.progress === "lost" ? (
+      {form.progress === "no_response" ? (
         <Select
-          label="Lost Reason *"
+          label="Reason *"
           name="lostReason"
           value={form.lostReason ?? ""}
           onChange={(event) =>
@@ -286,36 +300,45 @@ export function DealForm({
 
       {showDeliveryFields ? (
         <div className="grid gap-4 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] p-4 sm:grid-cols-2">
-          <Input
-            label="Delivery Start *"
-            name="deliveryStart"
-            type="date"
-            value={form.deliveryStart?.slice(0, 10) ?? ""}
+          <Select
+            label="Delivery Status *"
+            name="customerDeliveryStatus"
+            value={form.customerDeliveryStatus ?? ""}
             onChange={(event) =>
               update(
-                "deliveryStart",
+                "customerDeliveryStatus",
+                (event.target.value || null) as CustomerDeliveryStatus | null,
+              )
+            }
+            options={[
+              { value: "", label: "Select status" },
+              ...CUSTOMER_DELIVERY_STATUS_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+              })),
+            ]}
+            error={errors.customerDeliveryStatus}
+          />
+          <Input
+            label="Expected Delivery Date *"
+            name="expectedDeliveryDate"
+            type="date"
+            value={form.expectedDeliveryDate?.slice(0, 10) ?? ""}
+            onChange={(event) =>
+              update(
+                "expectedDeliveryDate",
                 event.target.value
                   ? new Date(event.target.value).toISOString()
                   : null,
               )
             }
-            error={errors.deliveryStart}
+            error={errors.expectedDeliveryDate}
           />
-          <Input
-            label="Delivery End *"
-            name="deliveryEnd"
-            type="date"
-            value={form.deliveryEnd?.slice(0, 10) ?? ""}
-            onChange={(event) =>
-              update(
-                "deliveryEnd",
-                event.target.value
-                  ? new Date(event.target.value).toISOString()
-                  : null,
-              )
-            }
-            error={errors.deliveryEnd}
-          />
+          <div className="sm:col-span-2">
+            <p className="text-[13px] text-[var(--color-text-secondary)]">
+              Automatic ETA from today: <span className="font-medium text-[var(--color-text-primary)]">{etaPreview}</span>
+            </p>
+          </div>
           <div className="sm:col-span-2">
             <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-text-secondary)]">
               Delivery Notes
@@ -380,13 +403,13 @@ export function DealForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
-          label="Next Action Date"
-          name="nextActionDate"
+          label="Inquiry Date"
+          name="inquiryDate"
           type="date"
-          value={form.nextActionDate?.slice(0, 10) ?? ""}
+          value={form.inquiryDate?.slice(0, 10) ?? ""}
           onChange={(event) =>
             update(
-              "nextActionDate",
+              "inquiryDate",
               event.target.value
                 ? new Date(event.target.value).toISOString()
                 : null,
@@ -394,10 +417,16 @@ export function DealForm({
           }
         />
         <Input
-          label="Next Action Note"
-          name="nextActionNote"
-          value={form.nextActionNote ?? ""}
-          onChange={(event) => update("nextActionNote", event.target.value)}
+          label="PO Date"
+          name="poDate"
+          type="date"
+          value={form.poDate?.slice(0, 10) ?? ""}
+          onChange={(event) =>
+            update(
+              "poDate",
+              event.target.value ? new Date(event.target.value).toISOString() : null,
+            )
+          }
         />
       </div>
 

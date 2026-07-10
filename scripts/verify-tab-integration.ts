@@ -1,53 +1,23 @@
 /**
- * Lightweight acceptance checks for tab integration rules.
+ * Lightweight acceptance checks for deal workflow rules.
  * Run: npm run verify:integration
  */
-import { isSupplierAtRisk } from "../lib/deliveries/risk";
-import { deriveProcurementState } from "../lib/deals/procurement";
+import { calculateEtaDays, formatEtaLabel } from "../lib/deals/delivery-status";
+import { DEAL_PROGRESS_LABELS } from "../lib/deals/constants";
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(`FAIL: ${message}`);
   console.log(`OK: ${message}`);
 }
 
-// §4.3 procurement rollup
-assert(
-  deriveProcurementState([{ status: "delivered" }, { status: "delivered" }]) ===
-    "complete",
-  "all suppliers delivered => procurement complete",
-);
-assert(
-  deriveProcurementState([{ status: "po_issued" }]) === "in_progress",
-  "po_issued => procurement in progress",
-);
-assert(deriveProcurementState([]) === "none", "no suppliers => none");
+assert(Object.keys(DEAL_PROGRESS_LABELS).length === 4, "deal progress has 4 stages");
 
-// §4.4 supplier delivery risk
-const dealEnd = new Date("2026-08-01");
-const stuckCutoff = new Date("2026-07-01");
-assert(
-  isSupplierAtRisk(
-    {
-      status: "on_delivery",
-      expectedDeliveryDate: new Date("2026-09-01"),
-      updatedAt: new Date("2026-07-10"),
-    },
-    dealEnd,
-    stuckCutoff,
-  ),
-  "supplier ETA after deal deliveryEnd => at risk",
-);
-assert(
-  !isSupplierAtRisk(
-    {
-      status: "delivered",
-      expectedDeliveryDate: new Date("2026-09-01"),
-      updatedAt: new Date("2026-06-01"),
-    },
-    dealEnd,
-    stuckCutoff,
-  ),
-  "delivered supplier => not at risk",
-);
+const tomorrow = new Date();
+tomorrow.setDate(tomorrow.getDate() + 3);
+const eta = calculateEtaDays(tomorrow);
+assert(eta === 3, "ETA calculates days from today");
 
-console.log("\nAll tab integration checks passed.");
+assert(formatEtaLabel(-2) === "2d overdue", "overdue ETA label");
+assert(formatEtaLabel(0) === "Today", "today ETA label");
+
+console.log("\nAll workflow checks passed.");

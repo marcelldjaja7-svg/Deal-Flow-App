@@ -23,7 +23,6 @@ type ImportSummary = {
   customers: { created: number; updated: number };
   suppliers: { created: number; updated: number };
   supplierPipeline: { created: number; updated: number };
-  backlog: { created: number; updated: number };
   deliveries: { created: number; updated: number };
   products: { created: number; updated: number };
   errors?: { row: number; sheet: string; message: string }[];

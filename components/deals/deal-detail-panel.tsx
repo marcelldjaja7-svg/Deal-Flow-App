@@ -1,29 +1,16 @@
 "use client";
 
-import type { BacklogPriority, BacklogReason, SupplierStatus } from "@prisma/client";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
-import { Modal } from "@/components/shared/modal";
-import { Select } from "@/components/shared/select";
 import { SlideOver } from "@/components/shared/slide-over";
 import { StatusPill } from "@/components/shared/status-pill";
-import { SupplierStatusPill } from "@/components/shared/supplier-status-pill";
 import {
-  BACKLOG_PRIORITY_OPTIONS,
-  BACKLOG_REASON_LABELS,
-  BACKLOG_REASON_OPTIONS,
-  DELIVERY_REQUIRED_PROGRESS,
+  CUSTOMER_DELIVERY_STATUS_LABELS,
   LOST_REASON_LABELS,
-  SUPPLIER_STATUS_OPTIONS,
-  WON_DEAL_PROGRESS,
 } from "@/lib/deals/constants";
-import type {
-  DealDetail,
-  LineItemInput,
-  SupplierItemInput,
-} from "@/lib/deals/types";
+import type { DealDetail, LineItemInput, SupplierItemInput } from "@/lib/deals/types";
 import { formatCurrency, formatDate } from "@/lib/format";
 
 type DealDetailPanelProps = {
@@ -46,8 +33,7 @@ const emptyLineItem: LineItemInput = {
 
 const emptySupplier: SupplierItemInput = {
   supplierName: "",
-  itemDescription: "",
-  status: "waiting_quote",
+  category: "",
 };
 
 function Section({
@@ -98,14 +84,6 @@ export function DealDetailPanel({
   const [showLineForm, setShowLineForm] = useState(false);
   const [showSupplierForm, setShowSupplierForm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [showBacklogModal, setShowBacklogModal] = useState(false);
-  const [backlogReason, setBacklogReason] = useState<BacklogReason>("waiting_quote");
-  const [backlogPriority, setBacklogPriority] = useState<BacklogPriority>("medium");
-  const [backlogNotes, setBacklogNotes] = useState("");
-  const [backlogFollowUp, setBacklogFollowUp] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
-  const [showPromotePrompt, setShowPromotePrompt] = useState(false);
-  const [showProgressPrompt, setShowProgressPrompt] = useState(false);
 
   const fetchDeal = useCallback(async () => {
     if (!dealId) return;
@@ -136,53 +114,9 @@ export function DealDetailPanel({
     }
   }, [open, dealId, fetchDeal, refreshKey]);
 
-  const applyDealUpdate = (updated: DealDetail, extraNotice?: string) => {
+  const applyDealUpdate = (updated: DealDetail) => {
     setDeal(updated);
-    if (extraNotice) setNotice(extraNotice);
     onUpdated();
-  };
-
-  const handlePromoteFromBacklog = async () => {
-    if (!deal?.backlog) return;
-    setSaving(true);
-    try {
-      const response = await fetch(`/api/backlog/${deal.backlog.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "promote" }),
-      });
-      if (!response.ok) {
-        const json = await response.json();
-        setError(json.error ?? "Failed to promote from backlog");
-        return;
-      }
-      setShowPromotePrompt(false);
-      await fetchDeal();
-      onUpdated();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleAdvanceToOnDelivery = async () => {
-    if (!deal) return;
-    setSaving(true);
-    try {
-      const response = await fetch(`/api/deals/${deal.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ progress: "on_delivery" }),
-      });
-      if (!response.ok) {
-        setError("Failed to update deal progress");
-        return;
-      }
-      setShowProgressPrompt(false);
-      await fetchDeal();
-      onUpdated();
-    } finally {
-      setSaving(false);
-    }
   };
 
   const handleAddLineItem = async () => {
@@ -199,9 +133,6 @@ export function DealDetailPanel({
         setError(json.error ?? "Failed to add line item");
         return;
       }
-      if (json.warnings?.length) {
-        setNotice(json.warnings.join(" "));
-      }
       applyDealUpdate(json.deal as DealDetail);
       setLineItemForm(emptyLineItem);
       setShowLineForm(false);
@@ -217,10 +148,7 @@ export function DealDetailPanel({
       { method: "DELETE" },
     );
     const json = await response.json();
-    if (response.ok) {
-      if (json.warnings?.length) setNotice(json.warnings.join(" "));
-      applyDealUpdate(json.deal as DealDetail);
-    }
+    if (response.ok) applyDealUpdate(json.deal as DealDetail);
   };
 
   const handleAddSupplier = async () => {
@@ -234,7 +162,7 @@ export function DealDetailPanel({
       });
       const json = await response.json();
       if (!response.ok) {
-        setError(json.error ?? "Failed to add supplier item");
+        setError(json.error ?? "Failed to add supplier");
         return;
       }
       applyDealUpdate(json.deal as DealDetail);
@@ -245,29 +173,8 @@ export function DealDetailPanel({
     }
   };
 
-  const handleSupplierStatusChange = async (
-    supplierId: string,
-    status: SupplierStatus,
-  ) => {
-    if (!deal) return;
-    const response = await fetch(
-      `/api/deals/${deal.id}/suppliers/${supplierId}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      },
-    );
-    const json = await response.json();
-    if (response.ok) {
-      applyDealUpdate(json.deal as DealDetail);
-      if (json.suggestPromoteBacklog) setShowPromotePrompt(true);
-      if (json.suggestProgressOnDelivery) setShowProgressPrompt(true);
-    }
-  };
-
   const handleDeleteSupplier = async (supplierId: string) => {
-    if (!deal || !window.confirm("Delete this supplier item?")) return;
+    if (!deal || !window.confirm("Remove this supplier?")) return;
     const response = await fetch(
       `/api/deals/${deal.id}/suppliers/${supplierId}`,
       { method: "DELETE" },
@@ -276,43 +183,7 @@ export function DealDetailPanel({
     if (response.ok) applyDealUpdate(json.deal as DealDetail);
   };
 
-  const handleMoveToBacklog = async () => {
-    if (!deal) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/backlog", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          dealId: deal.id,
-          reason: backlogReason,
-          priority: backlogPriority,
-          notes: backlogNotes || undefined,
-          followUpDate: backlogFollowUp || undefined,
-        }),
-      });
-      const json = await response.json();
-      if (!response.ok) {
-        setError(json.error ?? json.errors?.general ?? "Failed to move to backlog");
-        return;
-      }
-      setShowBacklogModal(false);
-      setBacklogNotes("");
-      setBacklogFollowUp("");
-      onUpdated();
-      onClose();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const showDelivery = deal
-    ? DELIVERY_REQUIRED_PROGRESS.includes(deal.progress)
-    : false;
-
   return (
-    <>
     <SlideOver
       open={open}
       title={deal?.companyName ?? "Deal Details"}
@@ -321,11 +192,6 @@ export function DealDetailPanel({
       footer={
         deal ? (
           <div className="flex flex-wrap justify-end gap-2">
-            {!deal.isBacklogged ? (
-              <Button variant="secondary" onClick={() => setShowBacklogModal(true)}>
-                Move to Backlog
-              </Button>
-            ) : null}
             <Button variant="secondary" onClick={() => onEdit(deal)}>
               Edit Deal
             </Button>
@@ -342,55 +208,17 @@ export function DealDetailPanel({
         <p className="text-sm text-[var(--color-danger)]">{error}</p>
       ) : deal ? (
         <div className="space-y-5">
-          {notice ? (
-            <p className="rounded-lg border border-[#f0d78c] bg-[#fff8e6] px-3 py-2 text-sm text-[#9a6700]">
-              {notice}
-            </p>
-          ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill kind="progress" value={deal.progress} />
-            {deal.isBacklogged ? (
-              <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-[#f0d78c] bg-[#fff8e6] px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#9a6700]">
-                Backlog
+            {deal.customerDeliveryStatus ? (
+              <span className="text-xs text-[var(--color-text-secondary)]">
+                {CUSTOMER_DELIVERY_STATUS_LABELS[deal.customerDeliveryStatus]}
               </span>
             ) : null}
             <span className="ml-auto text-base font-semibold text-[var(--color-text-primary)]">
               {formatCurrency(deal.dealTotal, deal.currency)}
             </span>
           </div>
-
-          {deal.isBacklogged && deal.backlog ? (
-            <Section
-              title="Backlog"
-              action={
-                <Button size="sm" disabled={saving} onClick={handlePromoteFromBacklog}>
-                  Promote
-                </Button>
-              }
-            >
-              <div className="space-y-2">
-                <DetailRow
-                  label="Reason"
-                  value={BACKLOG_REASON_LABELS[deal.backlog.reason]}
-                />
-                <DetailRow
-                  label="Priority"
-                  value={
-                    BACKLOG_PRIORITY_OPTIONS.find(
-                      (option) => option.value === deal.backlog?.priority,
-                    )?.label ?? deal.backlog.priority
-                  }
-                />
-                <DetailRow
-                  label="Follow-up"
-                  value={formatDate(deal.backlog.followUpDate)}
-                />
-                {deal.backlog.notes ? (
-                  <DetailRow label="Notes" value={deal.backlog.notes} />
-                ) : null}
-              </div>
-            </Section>
-          ) : null}
 
           <Section title="Commercial">
             <div className="space-y-2">
@@ -401,7 +229,23 @@ export function DealDetailPanel({
                   value={deal.supplierPoNumbers.join(", ")}
                 />
               ) : null}
-              <DetailRow label="Procurement" value={deal.procurementLabel} />
+              <DetailRow label="Inquiry Date" value={formatDate(deal.inquiryDate)} />
+              <DetailRow label="PO Date" value={formatDate(deal.poDate)} />
+              {deal.expectedDeliveryDate ? (
+                <>
+                  <DetailRow
+                    label="Expected Delivery"
+                    value={formatDate(deal.expectedDeliveryDate)}
+                  />
+                  <DetailRow label="ETA" value={deal.etaLabel} />
+                </>
+              ) : null}
+              {deal.lostReason ? (
+                <DetailRow
+                  label="Reason"
+                  value={LOST_REASON_LABELS[deal.lostReason]}
+                />
+              ) : null}
             </div>
           </Section>
 
@@ -418,16 +262,6 @@ export function DealDetailPanel({
             <p className="text-sm text-[var(--color-text-primary)]">
               {deal.inquiry || "No inquiry recorded."}
             </p>
-            {deal.brand ? (
-              <p className="text-sm text-[var(--color-text-secondary)]">
-                Brand: {deal.brand}
-              </p>
-            ) : null}
-            {deal.notes ? (
-              <p className="text-sm text-[var(--color-text-secondary)]">
-                Notes: {deal.notes}
-              </p>
-            ) : null}
           </Section>
 
           <Section
@@ -486,11 +320,7 @@ export function DealDetailPanel({
                   />
                 </div>
                 <div className="flex justify-end gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowLineForm(false)}
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => setShowLineForm(false)}>
                     Cancel
                   </Button>
                   <Button size="sm" disabled={saving} onClick={handleAddLineItem}>
@@ -501,9 +331,7 @@ export function DealDetailPanel({
             ) : null}
 
             {deal.lineItems.length === 0 ? (
-              <p className="text-sm text-[var(--color-text-secondary)]">
-                No line items yet.
-              </p>
+              <p className="text-sm text-[var(--color-text-secondary)]">No line items yet.</p>
             ) : (
               <div className="overflow-x-auto rounded-lg border border-[var(--color-border-subtle)]">
                 <table className="min-w-full text-left text-sm">
@@ -519,10 +347,7 @@ export function DealDetailPanel({
                   </thead>
                   <tbody>
                     {deal.lineItems.map((item) => (
-                      <tr
-                        key={item.id}
-                        className="border-t border-[var(--color-border-subtle)]"
-                      >
+                      <tr key={item.id} className="border-t border-[var(--color-border-subtle)]">
                         <td className="px-3 py-2">{item.brand}</td>
                         <td className="px-3 py-2">{item.itemName}</td>
                         <td className="px-3 py-2 text-right">{item.qty}</td>
@@ -550,7 +375,7 @@ export function DealDetailPanel({
           </Section>
 
           <Section
-            title="Supplier Pipeline"
+            title="Suppliers"
             action={
               <Button
                 size="sm"
@@ -563,48 +388,22 @@ export function DealDetailPanel({
           >
             {showSupplierForm ? (
               <div className="space-y-3 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] p-3">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Input
-                    label="Supplier"
-                    value={supplierForm.supplierName}
-                    onChange={(e) =>
-                      setSupplierForm({
-                        ...supplierForm,
-                        supplierName: e.target.value,
-                      })
-                    }
-                  />
-                  <Input
-                    label="Item"
-                    value={supplierForm.itemDescription}
-                    onChange={(e) =>
-                      setSupplierForm({
-                        ...supplierForm,
-                        itemDescription: e.target.value,
-                      })
-                    }
-                  />
-                  <Select
-                    label="Status"
-                    value={supplierForm.status ?? "waiting_quote"}
-                    onChange={(e) =>
-                      setSupplierForm({
-                        ...supplierForm,
-                        status: e.target.value as SupplierStatus,
-                      })
-                    }
-                    options={SUPPLIER_STATUS_OPTIONS.map((option) => ({
-                      value: option.value,
-                      label: option.label,
-                    }))}
-                  />
-                </div>
+                <Input
+                  label="Supplier"
+                  value={supplierForm.supplierName}
+                  onChange={(e) =>
+                    setSupplierForm({ ...supplierForm, supplierName: e.target.value })
+                  }
+                />
+                <Input
+                  label="Category"
+                  value={supplierForm.category}
+                  onChange={(e) =>
+                    setSupplierForm({ ...supplierForm, category: e.target.value })
+                  }
+                />
                 <div className="flex justify-end gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowSupplierForm(false)}
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => setShowSupplierForm(false)}>
                     Cancel
                   </Button>
                   <Button size="sm" disabled={saving} onClick={handleAddSupplier}>
@@ -615,124 +414,25 @@ export function DealDetailPanel({
             ) : null}
 
             {deal.supplierItems.length === 0 ? (
-              <p className="text-sm text-[var(--color-text-secondary)]">
-                No supplier pipeline items yet.
-              </p>
+              <p className="text-sm text-[var(--color-text-secondary)]">No suppliers yet.</p>
             ) : (
-              <div className="space-y-3">
+              <ul className="space-y-2">
                 {deal.supplierItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-lg border border-[var(--color-border-subtle)] p-3"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="font-medium text-[var(--color-text-primary)]">
-                          {item.supplierName}
-                        </p>
-                        <p className="text-sm text-[var(--color-text-secondary)]">
-                          {item.itemDescription}
-                        </p>
-                      </div>
-                      <SupplierStatusPill status={item.status} />
-                    </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <select
-                        aria-label={`Update status for ${item.supplierName}`}
-                        className="rounded border border-[var(--color-border)] bg-white px-2 py-1 text-xs"
-                        value={item.status}
-                        onChange={(e) =>
-                          handleSupplierStatusChange(
-                            item.id,
-                            e.target.value as SupplierStatus,
-                          )
-                        }
-                      >
-                        {SUPPLIER_STATUS_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                      {item.expectedDeliveryDate ? (
-                        <span className="text-xs text-[var(--color-text-secondary)]">
-                          Expected: {formatDate(item.expectedDeliveryDate)}
-                        </span>
-                      ) : null}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="ml-auto"
-                        onClick={() => handleDeleteSupplier(item.id)}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Section>
-
-          {showDelivery ? (
-            <Section title="Delivery Period">
-              <div className="space-y-2">
-                <DetailRow
-                  label="Start"
-                  value={formatDate(deal.deliveryStart)}
-                />
-                <DetailRow label="End" value={formatDate(deal.deliveryEnd)} />
-                <DetailRow label="Notes" value={deal.deliveryNotes} />
-              </div>
-            </Section>
-          ) : null}
-
-          {WON_DEAL_PROGRESS.includes(deal.progress) ? (
-            <Section title="Won">
-              <div className="space-y-2">
-                <DetailRow label="Won Date" value={formatDate(deal.wonDate)} />
-              </div>
-            </Section>
-          ) : null}
-
-          {deal.progress === "lost" ? (
-            <Section title="Lost">
-              <div className="space-y-2">
-                <DetailRow
-                  label="Reason"
-                  value={
-                    deal.lostReason
-                      ? LOST_REASON_LABELS[deal.lostReason]
-                      : "—"
-                  }
-                />
-              </div>
-            </Section>
-          ) : null}
-
-          <Section title="Activity">
-            {deal.activities.length === 0 ? (
-              <p className="text-sm text-[var(--color-text-secondary)]">
-                No activity yet.
-              </p>
-            ) : (
-              <ul className="space-y-3">
-                {deal.activities.map((activity) => (
                   <li
-                    key={activity.id}
-                    className="border-l-2 border-[var(--color-border-subtle)] pl-3"
+                    key={item.id}
+                    className="flex items-center justify-between rounded-lg border border-[var(--color-border-subtle)] px-3 py-2 text-sm"
                   >
-                    <p className="text-sm text-[var(--color-text-primary)]">
-                      {activity.actionType === "created" && "Deal created"}
-                      {activity.actionType === "updated" &&
-                        (activity.newValue || "Deal updated")}
-                      {activity.actionType === "status_change" &&
-                        `${activity.fieldName}: ${activity.oldValue} → ${activity.newValue}`}
-                      {activity.actionType === "note_added" && "Note added"}
-                    </p>
-                    <p className="text-xs text-[var(--color-text-tertiary)]">
-                      {formatDate(activity.createdAt)}
-                    </p>
+                    <div>
+                      <p className="font-medium">{item.supplierName}</p>
+                      <p className="text-[var(--color-text-secondary)]">{item.category}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleDeleteSupplier(item.id)}
+                    >
+                      Remove
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -741,98 +441,5 @@ export function DealDetailPanel({
         </div>
       ) : null}
     </SlideOver>
-
-    <Modal
-      open={showBacklogModal}
-      title="Move to Backlog"
-      onClose={() => setShowBacklogModal(false)}
-    >
-      <div className="space-y-4">
-        <p className="text-sm text-[var(--color-text-secondary)]">
-          Park this deal until a blocker is resolved. It will be hidden from the
-          active pipeline.
-        </p>
-        <Select
-          label="Reason"
-          value={backlogReason}
-          onChange={(e) => setBacklogReason(e.target.value as BacklogReason)}
-          options={BACKLOG_REASON_OPTIONS.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-        />
-        <Select
-          label="Priority"
-          value={backlogPriority}
-          onChange={(e) => setBacklogPriority(e.target.value as BacklogPriority)}
-          options={BACKLOG_PRIORITY_OPTIONS.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-        />
-        <Input
-          label="Follow-up date"
-          type="date"
-          value={backlogFollowUp}
-          onChange={(e) => setBacklogFollowUp(e.target.value)}
-        />
-        <Input
-          label="Notes"
-          value={backlogNotes}
-          onChange={(e) => setBacklogNotes(e.target.value)}
-        />
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setShowBacklogModal(false)}>
-            Cancel
-          </Button>
-          <Button disabled={saving} onClick={handleMoveToBacklog}>
-            Move to Backlog
-          </Button>
-        </div>
-      </div>
-    </Modal>
-
-    <Modal
-      open={showPromotePrompt}
-      title="Promote from backlog?"
-      onClose={() => setShowPromotePrompt(false)}
-    >
-      <div className="space-y-4">
-        <p className="text-sm text-[var(--color-text-secondary)]">
-          A supplier quote was received while this deal was in backlog for
-          waiting on quotes. Promote it back to the active pipeline?
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setShowPromotePrompt(false)}>
-            Not now
-          </Button>
-          <Button disabled={saving} onClick={handlePromoteFromBacklog}>
-            Promote
-          </Button>
-        </div>
-      </div>
-    </Modal>
-
-    <Modal
-      open={showProgressPrompt}
-      title="Advance deal progress?"
-      onClose={() => setShowProgressPrompt(false)}
-    >
-      <div className="space-y-4">
-        <p className="text-sm text-[var(--color-text-secondary)]">
-          A supplier item is now on delivery. Move deal progress to On
-          Delivery?
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setShowProgressPrompt(false)}>
-            Not now
-          </Button>
-          <Button disabled={saving} onClick={handleAdvanceToOnDelivery}>
-            Set On Delivery
-          </Button>
-        </div>
-      </div>
-    </Modal>
-  </>
   );
 }

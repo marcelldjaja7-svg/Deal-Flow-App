@@ -1,19 +1,20 @@
 import type {
   ActivityActionType,
-  BacklogPriority,
-  BacklogReason,
+  CustomerDeliveryStatus,
   Deal,
   DealLineItem,
   DealProgress,
   LostReason,
   ProductMaster,
   SupplierPipelineItem,
-  SupplierStatus,
 } from "@prisma/client";
 
 import type { SortableDealField } from "./constants";
-import { getDeliveryStatusLabel } from "./delivery-status";
-import type { ProcurementState } from "./procurement";
+import {
+  calculateEtaDays,
+  formatEtaLabel,
+  getCustomerDeliveryStatusLabel,
+} from "./delivery-status";
 
 export type DealLineItemSummary = {
   id: string | null;
@@ -36,6 +37,10 @@ export type DealListItem = {
   progress: DealProgress;
   wonDate: string | null;
   lostReason: LostReason | null;
+  customerDeliveryStatus: CustomerDeliveryStatus | null;
+  expectedDeliveryDate: string | null;
+  etaDays: number | null;
+  etaLabel: string;
   deliveryStart: string | null;
   deliveryEnd: string | null;
   deliveryNotes: string | null;
@@ -50,11 +55,10 @@ export type DealListItem = {
   lineItems: DealLineItemSummary[];
   deliveryStatus: string;
   currency: string;
-  nextActionDate: string | null;
-  nextActionNote: string | null;
+  inquiryDate: string | null;
+  poDate: string | null;
   tags: string[];
   notes: string | null;
-  isBacklogged: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -62,7 +66,7 @@ export type DealListItem = {
 export type DealListQuery = {
   search?: string;
   progress?: DealProgress;
-  includeBacklogged?: boolean;
+  customerDeliveryStatus?: CustomerDeliveryStatus;
   sort?: SortableDealField;
   order?: "asc" | "desc";
   page?: number;
@@ -90,14 +94,16 @@ export type DealInput = {
   progress?: DealProgress;
   wonDate?: string | null;
   lostReason?: LostReason | null;
+  customerDeliveryStatus?: CustomerDeliveryStatus | null;
+  expectedDeliveryDate?: string | null;
   deliveryStart?: string | null;
   deliveryEnd?: string | null;
   deliveryNotes?: string | null;
   poNumber?: string | null;
   currency?: string;
   dealTotal?: number;
-  nextActionDate?: string | null;
-  nextActionNote?: string | null;
+  inquiryDate?: string | null;
+  poDate?: string | null;
   tags?: string[];
   notes?: string | null;
 };
@@ -129,6 +135,7 @@ export type LineItemDto = {
   currency: string | null;
   sortOrder: number;
   notes: string | null;
+  unitCost: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -150,18 +157,9 @@ export type SupplierItemDto = {
   id: string;
   dealId: string | null;
   supplierMasterId: string | null;
-  lineItemId: string | null;
   supplierName: string;
-  itemDescription: string;
-  status: SupplierStatus;
+  category: string;
   poNumber: string | null;
-  quoteReceivedDate: string | null;
-  poIssuedDate: string | null;
-  expectedDeliveryDate: string | null;
-  actualDeliveryDate: string | null;
-  qty: number | null;
-  amount: number | null;
-  currency: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -170,17 +168,8 @@ export type SupplierItemDto = {
 export type SupplierItemInput = {
   supplierMasterId?: string | null;
   supplierName: string;
-  itemDescription: string;
-  lineItemId?: string | null;
-  status?: SupplierStatus;
+  category: string;
   poNumber?: string | null;
-  quoteReceivedDate?: string | null;
-  poIssuedDate?: string | null;
-  expectedDeliveryDate?: string | null;
-  actualDeliveryDate?: string | null;
-  qty?: number | null;
-  amount?: number | null;
-  currency?: string | null;
   notes?: string | null;
 };
 
@@ -195,30 +184,39 @@ export type ActivityDto = {
   createdAt: string;
 };
 
-export type BacklogSummary = {
-  id: string;
-  reason: BacklogReason;
-  priority: BacklogPriority;
-  followUpDate: string | null;
-  notes: string | null;
-} | null;
-
 export type DealDetail = Omit<DealListItem, "lineItems"> & {
   lineItems: LineItemDto[];
   supplierItems: SupplierItemDto[];
   activities: ActivityDto[];
-  backlog: BacklogSummary;
-  procurementState: ProcurementState;
-  procurementLabel: string;
 };
 
 export type DealMutationHints = {
-  suggestPromoteBacklog?: boolean;
-  suggestProgressOnDelivery?: boolean;
   warnings?: string[];
 };
 
 export type ProductCatalogFields = Pick<
   ProductMaster,
-  "sku" | "name" | "brand" | "category" | "currency" | "listPrice"
+  "sku" | "name" | "brand" | "category" | "currency" | "listPrice" | "costPrice"
 >;
+
+export type SupplierPipelineRow = {
+  id: string;
+  supplierName: string;
+  supplierMasterId: string | null;
+  itemName: string;
+  category: string;
+  dealId: string | null;
+  dealCompany: string | null;
+  dealProgress: DealProgress | null;
+  unitCost: number | null;
+  totalCost: number | null;
+  qty: number;
+  amount: number;
+  totalAmount: number;
+  gpm: number | null;
+  gpmPercent: number | null;
+  currency: string;
+  lineItemId: string;
+};
+
+export type { DealLineItem, SupplierPipelineItem };

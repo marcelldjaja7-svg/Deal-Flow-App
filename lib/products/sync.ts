@@ -22,6 +22,31 @@ export async function linkLineItemToProduct(input: CatalogSyncInput): Promise<st
   });
 }
 
+export async function updateProductUnitCostAverage(
+  productId: string,
+  unitCost: number,
+) {
+  const product = await prisma.productMaster.findUnique({ where: { id: productId } });
+  if (!product) return;
+
+  const sampleCount = product.unitCostSampleCount;
+  const currentCost = product.costPrice !== null ? Number(product.costPrice) : null;
+
+  const nextCount = sampleCount + 1;
+  const nextCost =
+    currentCost === null
+      ? unitCost
+      : (currentCost * sampleCount + unitCost) / nextCount;
+
+  await prisma.productMaster.update({
+    where: { id: productId },
+    data: {
+      costPrice: nextCost,
+      unitCostSampleCount: nextCount,
+    },
+  });
+}
+
 export async function syncLineItemToProduct(lineItemId: string) {
   const lineItem = await prisma.dealLineItem.findUnique({
     where: { id: lineItemId },
@@ -60,6 +85,16 @@ export async function syncProductToLinkedLineItems(
       itemName: name,
       brand,
       currency,
+    },
+  });
+}
+
+export async function setProductUnitCost(productId: string, unitCost: number) {
+  await prisma.productMaster.update({
+    where: { id: productId },
+    data: {
+      costPrice: unitCost,
+      unitCostSampleCount: { increment: 1 },
     },
   });
 }

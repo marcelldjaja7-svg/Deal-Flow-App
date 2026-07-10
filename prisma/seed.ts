@@ -39,6 +39,7 @@ async function main() {
         progress: "quote",
         dealTotal: 12500,
         currency: "USD",
+        inquiryDate: new Date(now - 5 * day),
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
           create: [{ stage: "quote", enteredAt: new Date() }],
@@ -67,8 +68,7 @@ async function main() {
           create: [
             {
               supplierName: "Global Textiles Co.",
-              itemDescription: "Performance Tee — 300 pcs",
-              status: "waiting_quote",
+              category: "Apparel",
             },
           ],
         },
@@ -84,22 +84,22 @@ async function main() {
         location: "Singapore",
         inquiry: "Corporate uniform program",
         brand: "Adidas",
-        progress: "quote",
+        progress: "po_received",
         dealTotal: 45000,
-        deliveryEnd: new Date(now + 10 * day),
         currency: "USD",
+        inquiryDate: new Date(now - 20 * day),
+        poDate: new Date(now - 5 * day),
+        expectedDeliveryDate: new Date(now + 12 * day),
+        customerDeliveryStatus: "preparing_item",
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
-          create: [{ stage: "quote", enteredAt: new Date() }],
+          create: [{ stage: "po_received", enteredAt: new Date(now - 5 * day) }],
         },
         supplierItems: {
           create: [
             {
               supplierName: "Pacific Uniforms",
-              itemDescription: "Corporate polo shirts",
-              status: "po_issued",
-              poIssuedDate: new Date(now - 5 * day),
-              expectedDeliveryDate: new Date(now + 12 * day),
+              category: "Apparel",
             },
           ],
         },
@@ -118,6 +118,7 @@ async function main() {
         progress: "inquiry",
         dealTotal: 0,
         currency: "USD",
+        inquiryDate: new Date(now - 2 * day),
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
           create: [{ stage: "inquiry", enteredAt: new Date() }],
@@ -134,29 +135,22 @@ async function main() {
         location: "Los Angeles, USA",
         inquiry: "Team kit for 2026 season",
         brand: "Under Armour",
-        progress: "on_delivery",
+        progress: "po_received",
         dealTotal: 78000,
         wonDate: new Date(now - 14 * day),
-        deliveryStart: new Date(now - 7 * day),
-        deliveryEnd: new Date(now + 3 * day),
+        poDate: new Date(now - 14 * day),
+        expectedDeliveryDate: new Date(now + 3 * day),
+        customerDeliveryStatus: "on_delivery",
         currency: "USD",
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
-          create: [{ stage: "on_delivery", enteredAt: new Date(now - 14 * day) }],
+          create: [{ stage: "po_received", enteredAt: new Date(now - 14 * day) }],
         },
         supplierItems: {
           create: [
             {
               supplierName: "Elite Gear Ltd",
-              itemDescription: "Home kit set",
-              status: "on_delivery",
-              expectedDeliveryDate: new Date(now + 2 * day),
-            },
-            {
-              supplierName: "Elite Gear Ltd",
-              itemDescription: "Away kit set",
-              status: "po_issued",
-              expectedDeliveryDate: new Date(now + 14 * day),
+              category: "Apparel",
             },
           ],
         },
@@ -172,46 +166,18 @@ async function main() {
         location: "Dubai",
         inquiry: "Staff uniform refresh",
         brand: "Brooks Brothers",
-        progress: "quote",
+        progress: "no_response",
+        lostReason: "no_budget",
         dealTotal: 32000,
-        isBacklogged: true,
         currency: "USD",
+        inquiryDate: new Date(now - 30 * day),
         activities: { create: [{ actionType: "created", actor: "system" }] },
         stageHistory: {
-          create: [{ stage: "quote", enteredAt: new Date(now - 20 * day) }],
-        },
-        backlogItem: {
-          create: {
-            reason: "budget_pending",
-            priority: "high",
-            notes: "Awaiting Q3 budget approval from finance",
-            followUpDate: new Date(now + 7 * day),
-          },
+          create: [{ stage: "no_response", enteredAt: new Date(now - 20 * day) }],
         },
       },
     });
     console.log("Created sample deal:", epsilon.companyName);
-
-    const zeta = await prisma.deal.create({
-      data: {
-        companyName: "Zeta Academy",
-        pic: "Priya Patel",
-        contactEmail: "priya@zeta.edu",
-        location: "Mumbai",
-        inquiry: "School sports equipment",
-        brand: "Wilson",
-        progress: "delivered",
-        dealTotal: 18500,
-        wonDate: new Date(now - 30 * day),
-        deliveryEnd: new Date(now - 5 * day),
-        currency: "USD",
-        activities: { create: [{ actionType: "created", actor: "system" }] },
-        stageHistory: {
-          create: [{ stage: "delivered", enteredAt: new Date(now - 30 * day) }],
-        },
-      },
-    });
-    console.log("Created sample deal:", zeta.companyName);
   }
 
   const supplierMasterCount = await prisma.supplierMaster.count();
@@ -225,7 +191,6 @@ async function main() {
         location: "Guangzhou, China",
         inquiry: "Athletic apparel sourcing",
         brand: "Nike",
-        progress: "waiting_quote" as const,
       },
       {
         companyName: "Pacific Uniforms",
@@ -235,7 +200,6 @@ async function main() {
         location: "Singapore",
         inquiry: "Corporate uniform production",
         brand: "Adidas",
-        progress: "po_issued" as const,
       },
       {
         companyName: "Elite Gear Ltd",
@@ -245,7 +209,6 @@ async function main() {
         location: "Manchester, UK",
         inquiry: "Team kit manufacturing",
         brand: "Under Armour",
-        progress: "on_delivery" as const,
       },
     ];
 
@@ -266,6 +229,7 @@ async function main() {
         unitOfMeasure: "pcs",
         listPrice: 25,
         costPrice: 12,
+        unitCostSampleCount: 3,
       },
       {
         sku: "NK-SHT-002",
@@ -275,6 +239,7 @@ async function main() {
         unitOfMeasure: "pcs",
         listPrice: 30,
         costPrice: 15,
+        unitCostSampleCount: 2,
       },
       {
         sku: "AD-JKT-001",
@@ -284,6 +249,7 @@ async function main() {
         unitOfMeasure: "pcs",
         listPrice: 85,
         costPrice: 42,
+        unitCostSampleCount: 1,
       },
       {
         sku: "WL-BAL-001",
@@ -293,6 +259,7 @@ async function main() {
         unitOfMeasure: "pcs",
         listPrice: 45,
         costPrice: 22,
+        unitCostSampleCount: 1,
       },
     ];
 

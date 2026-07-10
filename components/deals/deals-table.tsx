@@ -256,11 +256,6 @@ export function DealsTable({
                 <td>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <StatusPill kind="progress" value={deal.progress} />
-                    {deal.isBacklogged ? (
-                      <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-[#f0d78c] bg-[#fff8e6] px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#9a6700]">
-                        Backlog
-                      </span>
-                    ) : null}
                   </div>
                 </td>
                 <td className="text-[var(--color-text-secondary)]">

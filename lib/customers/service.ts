@@ -68,7 +68,7 @@ export async function listCustomerMasterData(filters?: {
 
     const isReceived = WON_DEAL_PROGRESS.includes(deal.progress);
     const isOpen =
-      !CLOSED_DEAL_PROGRESS.includes(deal.progress) && !deal.isBacklogged;
+      !CLOSED_DEAL_PROGRESS.includes(deal.progress);
 
     const existing = grouped.get(key);
     if (!existing) {

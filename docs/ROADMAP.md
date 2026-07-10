@@ -49,6 +49,7 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 #### Master Data
 - [x] Customer information view (`/customers`) — grouped by company with orders received rollups
 - [x] Supplier information directory (`/supplier-directory`) — CRUD with orders given rollups from pipeline
+- [x] Product catalog (`/products`) — SKU, pricing, category; sales rollups from line items
 - [x] Excel-aligned columns across deals and master data tables
 
 #### Supplier Pipeline
@@ -82,9 +83,9 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 - [x] Email report button
 
 #### Excel Import/Export
-- [x] XLSX file upload import (default column mapping)
+- [x] Multi-sheet XLSX import (Deals, Line Items, Customers, Suppliers, Pipeline, Backlog, Deliveries, Products)
+- [x] Multi-sheet XLSX export matching import layout
 - [ ] Column mapping UI with defaults *(deferred — uses built-in mapping)*
-- [x] XLSX export matching Excel layout (deals + line items sheets)
 - [x] Import/export sync log
 
 #### Email Reports
@@ -96,7 +97,9 @@ This roadmap defines phased delivery for the ERP Sales & Deals Tracker. Each pha
 
 #### UI Foundation
 - [x] App shell: sidebar nav (Deal Flow), top bar, content area
-- [x] Master Data nav section (Customers, Suppliers)
+- [x] Mobile-responsive drawer navigation (hamburger menu on small screens)
+- [x] LAN access: dev server binds `0.0.0.0` for phone/tablet on same network
+- [x] Master Data nav section (Customers, Suppliers, Products)
 - [x] Design system tokens (light mode)
 - [x] Core components: buttons, inputs, tables, cards, modals, slide-over
 - [x] Status pills for progress, deal status, supplier status, delivery status

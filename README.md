@@ -14,7 +14,7 @@ Deal Flow elevates Excel-based sales tracking into a structured, analytics-ready
 - **Backlog** — Queue blocked deals; promote back to active pipeline
 - **Deliveries** — Overdue, due-this-week, and due-next-week severity bands
 - **Dashboard** — KPIs, pipeline funnel, brand breakdown, won/lost trend, attention queues
-- **Excel integration** — XLSX import/export matching workbook column layout
+- **Excel integration** — Multi-sheet XLSX import/export (deals, customers, suppliers, pipeline, backlog, deliveries, products, line items)
 - **Email reports** — Send pipeline report on demand via Resend (Settings + Dashboard)
 
 The UI blends enterprise information density (SAP Fiori) with consumer-grade clarity (Apple).
@@ -27,10 +27,11 @@ The UI blends enterprise information density (SAP Fiori) with consumer-grade cla
 | Deals | `/deals` | Table (Excel columns) + kanban, CRUD, bulk progress, detail panel |
 | Customers | `/customers` | Master data grouped by company with orders received analytics |
 | Suppliers (directory) | `/supplier-directory` | Master data with orders given / PO rollups |
+| Products | `/products` | Product catalog with qty sold, revenue, and deal rollups |
 | Supplier pipeline | `/suppliers` | Global procurement items with status filters |
 | Backlog | `/backlog` | Queue, promote, remove |
 | Deliveries | `/deliveries` | Severity bands, 7/14/30-day window |
-| Settings | `/settings` | Excel import/export, email recipients, send report |
+| Settings | `/settings` | Multi-sheet Excel import/export, email recipients, LAN access guide |
 
 ### Deals table columns (Excel-aligned)
 
@@ -81,6 +82,16 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+### Laptop + mobile on the same network
+
+The dev server binds to all interfaces (`0.0.0.0`), so you can open the app from your phone on the same Wi‑Fi:
+
+1. Find your laptop's local IP (e.g. `192.168.1.10`)
+2. On your phone, open `http://192.168.1.10:3000`
+3. Set `APP_URL` in `.env` to that address for email report links
+
+The UI uses a mobile-friendly sidebar drawer and responsive layouts for smaller screens.
+
 For richer sample data (line items, backlog, deliveries):
 
 ```bash
@@ -121,6 +132,7 @@ See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for full integration details.
 ├── components/
 │   ├── deals/                  # Deals table, kanban, detail panel, forms
 │   ├── customers/              # Customer master data view
+│   ├── products/               # Product catalog with sales rollups
 │   ├── supplier-directory/     # Supplier master data view
 │   ├── dashboard/              # Dashboard widgets, email report button
 │   ├── layout/                 # App shell, sidebar (Deal Flow)
@@ -128,6 +140,7 @@ See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for full integration details.
 ├── lib/
 │   ├── deals/                  # Deal services, validation, serialization
 │   ├── customers/              # Customer master data aggregation
+│   ├── products/               # Product master data + sales analytics
 │   ├── supplier-masters/       # Supplier directory + pipeline rollups
 │   ├── dashboard/              # Dashboard analytics queries
 │   ├── email/                  # Report generation and Resend delivery

@@ -90,6 +90,27 @@ erDiagram
         datetime updated_at
     }
 
+    ProductMaster {
+        uuid id PK
+        string sku UK
+        string name
+        string brand
+        string category
+        text description
+        string unit_of_measure
+        decimal list_price
+        decimal cost_price
+        string currency
+        boolean is_active
+        text notes
+        datetime created_at
+        datetime updated_at
+    }
+
+    DealLineItem {
+        uuid product_id FK
+    }
+
     BacklogItem {
         uuid id PK
         uuid deal_id FK
@@ -538,9 +559,30 @@ Excel may use human-readable labels. Map on import:
 
 Export produces XLSX with sheets:
 
-1. **Deals** — Company Name, PIC, Contact Tel, Contact Email, Project Location, Inquiry, Brand, Qty, Amount, Total Amount, Deal Status, PO Number, Delivery Status, Progress
-2. **Line Items** — company_name (for reference), brand, item_name, qty, unit_price, total
-3. **Suppliers** — deal_id, company_name, supplier_name, item_description, status, po_number, expected_delivery_date
+1. **Deals** — Company Name, PIC, contacts, location, inquiry, brand, qty/amount/total, status, PO, delivery status, progress, delivery dates
+2. **Line Items** — Company Name, SKU, Brand, Item, Qty, Unit Price, Total
+3. **Suppliers** — Company Name, PIC, contacts, location, brand, status, notes
+4. **Supplier Pipeline** — Company Name, Supplier, Item Description, Status, PO#, Qty, Amount, Expected Delivery
+5. **Backlog** — Company Name, Reason, Priority, Follow Up Date, Owner, Notes
+6. **Deliveries** — Company Name, Delivery Start/End, Notes, Progress
+7. **Products** — SKU, Product Name, Brand, Category, Description, Unit, List/Cost Price, Currency, Active, Notes
+
+### 5.5 Multi-Sheet Import
+
+Import reads sheets by name (case-insensitive aliases supported):
+
+| Sheet | Aliases | Target |
+|-------|---------|--------|
+| Deals | Deal | `deals` table |
+| Line Items | Items | `deal_line_items` (matched by Company Name) |
+| Customers | Customer | `deals` contact upsert |
+| Suppliers | Supplier Directory | `supplier_masters` |
+| Supplier Pipeline | Pipeline, Procurement | `supplier_pipeline_items` |
+| Backlog | — | `backlog_items` + `is_backlogged` |
+| Deliveries | Delivery | `deals` delivery fields |
+| Products | Product Catalog | `product_masters` |
+
+Single-sheet workbooks without named sheets are treated as **Deals**.
 
 ---
 

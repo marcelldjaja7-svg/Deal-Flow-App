@@ -161,6 +161,7 @@ model Deal {
 model DealLineItem {
   id          String   @id @default(uuid())
   dealId      String   @map("deal_id")
+  productId   String?  @map("product_id")
   brand       String
   itemName    String   @map("item_name")
   qty         Decimal
@@ -174,9 +175,11 @@ model DealLineItem {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  deal    Deal           @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  product ProductMaster? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([dealId])
+  @@index([productId])
   @@map("deal_line_items")
 }
 
@@ -222,6 +225,30 @@ model SupplierMaster {
 
   @@index([companyName])
   @@map("supplier_masters")
+}
+
+model ProductMaster {
+  id            String   @id @default(uuid())
+  sku           String?  @unique
+  name          String
+  brand         String
+  category      String?
+  description   String?
+  unitOfMeasure String   @default("pcs") @map("unit_of_measure")
+  listPrice     Decimal? @map("list_price")
+  costPrice     Decimal? @map("cost_price")
+  currency      String   @default("USD")
+  isActive      Boolean  @default(true) @map("is_active")
+  notes         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  lineItems DealLineItem[]
+
+  @@index([brand])
+  @@index([name])
+  @@index([category])
+  @@map("product_masters")
 }
 
 model BacklogItem {

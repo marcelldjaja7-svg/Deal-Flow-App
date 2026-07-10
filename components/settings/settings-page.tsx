@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/shared/button";
 import { Input } from "@/components/shared/input";
-import { EXCEL_DEAL_COLUMNS } from "@/lib/deals/constants";
 
 type NotificationSettings = {
   emailEnabled: boolean;
@@ -13,9 +12,36 @@ type NotificationSettings = {
   timezone: string;
 };
 
+type ImportSummary = {
+  created: number;
+  updated: number;
+  sheetsFound: string[];
+  deals: { created: number; updated: number };
+  lineItems: { created: number; updated: number };
+  customers: { created: number; updated: number };
+  suppliers: { created: number; updated: number };
+  supplierPipeline: { created: number; updated: number };
+  backlog: { created: number; updated: number };
+  deliveries: { created: number; updated: number };
+  products: { created: number; updated: number };
+  errors?: { row: number; sheet: string; message: string }[];
+};
+
+const IMPORT_SHEETS = [
+  "Deals",
+  "Line Items",
+  "Customers",
+  "Suppliers",
+  "Supplier Pipeline",
+  "Backlog",
+  "Deliveries",
+  "Products",
+];
+
 export function SettingsPage() {
   const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
   const [settings, setSettings] = useState<NotificationSettings>({
     emailEnabled: true,
     emailRecipients: "",
@@ -42,6 +68,7 @@ export function SettingsPage() {
 
     setImporting(true);
     setMessage(null);
+    setImportSummary(null);
 
     const formData = new FormData();
     formData.append("file", file);
@@ -58,8 +85,9 @@ export function SettingsPage() {
         return;
       }
 
+      setImportSummary(json);
       setMessage(
-        `Import complete: ${json.created} created, ${json.updated} updated${json.errors?.length ? `, ${json.errors.length} errors` : ""}.`,
+        `Import complete: ${json.created} created, ${json.updated} updated across ${json.sheetsFound?.length ?? 1} sheet(s).`,
       );
     } catch {
       setMessage("Import failed.");
@@ -109,12 +137,10 @@ export function SettingsPage() {
     preview.document.close();
   };
 
-  const columnList = EXCEL_DEAL_COLUMNS.map((column) => column.label).join(", ");
-
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-[var(--color-text-primary)]">
+        <h1 className="text-xl font-semibold text-[var(--color-text-primary)] md:text-2xl">
           Settings
         </h1>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
@@ -191,9 +217,11 @@ export function SettingsPage() {
       </div>
 
       <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
-        <h2 className="text-base font-semibold">Excel Data</h2>
+        <h2 className="text-base font-semibold">Excel Import / Export</h2>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Import deals from an XLSX file or export the current pipeline.
+          Upload a workbook with one or more sheets to import deals, customers, suppliers,
+          pipeline, backlog, deliveries, line items, and products. Single-sheet files are
+          treated as Deals.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <label className="inline-flex cursor-pointer">
@@ -205,15 +233,74 @@ export function SettingsPage() {
               type="file"
             />
             <span className="inline-flex h-9 items-center rounded-lg bg-[var(--color-accent)] px-4 text-sm font-medium text-white hover:bg-[var(--color-accent-hover)]">
-              {importing ? "Importing..." : "Import XLSX"}
+              {importing ? "Importing..." : "Upload Excel Workbook"}
             </span>
           </label>
           <a href="/api/excel/export">
-            <Button variant="secondary">Export to XLSX</Button>
+            <Button variant="secondary">Export Full Workbook</Button>
           </a>
         </div>
-        <p className="mt-3 text-xs text-[var(--color-text-tertiary)]">
-          Expected columns: {columnList}
+
+        <div className="mt-4">
+          <p className="text-xs font-medium text-[var(--color-text-secondary)]">
+            Supported sheet names
+          </p>
+          <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
+            {IMPORT_SHEETS.join(" · ")}
+          </p>
+        </div>
+
+        {importSummary ? (
+          <div className="mt-4 overflow-x-auto rounded-lg border border-[var(--color-border-subtle)]">
+            <table className="min-w-full text-left text-xs">
+              <thead className="bg-[var(--color-bg-secondary)] text-[var(--color-text-tertiary)]">
+                <tr>
+                  <th className="px-3 py-2">Sheet</th>
+                  <th className="px-3 py-2">Created</th>
+                  <th className="px-3 py-2">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    ["Deals", importSummary.deals],
+                    ["Line Items", importSummary.lineItems],
+                    ["Customers", importSummary.customers],
+                    ["Suppliers", importSummary.suppliers],
+                    ["Supplier Pipeline", importSummary.supplierPipeline],
+                    ["Backlog", importSummary.backlog],
+                    ["Deliveries", importSummary.deliveries],
+                    ["Products", importSummary.products],
+                  ] as const
+                ).map(([label, stats]) =>
+                  stats.created > 0 || stats.updated > 0 ? (
+                    <tr key={label} className="border-t border-[var(--color-border-subtle)]">
+                      <td className="px-3 py-2">{label}</td>
+                      <td className="px-3 py-2">{stats.created}</td>
+                      <td className="px-3 py-2">{stats.updated}</td>
+                    </tr>
+                  ) : null,
+                )}
+              </tbody>
+            </table>
+            {importSummary.errors?.length ? (
+              <p className="border-t border-[var(--color-border-subtle)] px-3 py-2 text-xs text-[var(--color-danger)]">
+                {importSummary.errors.length} row error(s). Check sheet and column names.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
+        <h2 className="text-base font-semibold">Local & Mobile Access</h2>
+        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+          Run <code>npm run dev</code> on your laptop, then open the app from your phone on the
+          same Wi‑Fi network using your computer&apos;s IP address.
+        </p>
+        <p className="mt-2 text-xs text-[var(--color-text-tertiary)]">
+          Example: <code>http://192.168.1.10:3000</code> — set <code>APP_URL</code> to this
+          address for email report links.
         </p>
       </div>
 

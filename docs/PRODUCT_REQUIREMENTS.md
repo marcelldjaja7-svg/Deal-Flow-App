@@ -574,11 +574,12 @@ Required when `status = lost`. Used in analytics win/loss breakdown.
 | Deals | `/deals` | Excel-aligned table and kanban views |
 | **Master Data → Customers** | `/customers` | Customer directory with orders received rollups |
 | **Master Data → Suppliers** | `/supplier-directory` | Supplier contacts with orders given rollups |
+| **Master Data → Products** | `/products` | Product catalog with qty sold, revenue, and deal rollups |
 | Supplier Pipeline | `/suppliers` | Global procurement pipeline items |
 | Backlog | `/backlog` | Blocked/deprioritized deals |
 | Deliveries | `/deliveries` | Upcoming and overdue deliveries |
 | Analytics | `/analytics` | Full analytics page *(v1.2 — not in MVP)* |
-| Settings | `/settings` | Excel import/export, email reports, preferences |
+| Settings | `/settings` | Multi-sheet Excel import/export, email reports, LAN/mobile guide |
 
 ### 5.2 Settings Sub-Sections
 
@@ -640,6 +641,9 @@ Required when `status = lost`. Used in analytics win/loss breakdown.
 - [x] Deal detail slide-over panel
 - [x] Search by company, PIC, brand, inquiry
 - [x] On-demand email pipeline report (Resend)
+- [x] Product master data with sales rollups (`/products`)
+- [x] Multi-sheet Excel import (deals, customers, suppliers, pipeline, backlog, deliveries, products, line items)
+- [x] Mobile-responsive layout with LAN access (`0.0.0.0` dev server)
 
 **Deferred from MVP (see v1.1 / v1.2):** import column mapping UI, scheduled daily email, `/analytics` page, saved views.
 

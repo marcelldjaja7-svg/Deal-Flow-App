@@ -3,6 +3,7 @@ type NavIconProps = {
     | "dashboard"
     | "deals"
     | "customers"
+    | "products"
     | "supplier-directory"
     | "suppliers"
     | "backlog"
@@ -48,6 +49,14 @@ export function NavIcon({ name, className = "h-[18px] w-[18px]" }: NavIconProps)
           <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
           <path d="M16 8h5" />
           <path d="M18.5 5.5v5" />
+        </svg>
+      );
+    case "products":
+      return (
+        <svg viewBox="0 0 24 24" {...props}>
+          <path d="M4 7l8-4 8 4v10l-8 4-8-4V7z" />
+          <path d="M12 11v10" />
+          <path d="M20 7l-8 4-8-4" />
         </svg>
       );
     case "supplier-directory":

@@ -1,10 +1,12 @@
 # Product Requirements — Deal Flow (ERP Sales & Deals Tracker)
 
+> **v1.4 workflow (current):** Deal progress is `inquiry` → `quote` → `po_received` / `no_response`. Customer delivery uses `customerDeliveryStatus` + `expectedDeliveryDate` (ETA). Backlog removed. Supplier deal allocations are `category` only. Supplier Pipeline shows GPM from Products unit cost. Sections below may describe earlier v1.3 fields — see [TAB_INTEGRATION.md](./TAB_INTEGRATION.md) and `prisma/schema.prisma`.
+
 ## 1. Overview
 
 ### 1.1 Purpose
 
-The ERP Sales & Deals Tracker is a professional web application that elevates Excel-based sales and deal tracking. It maintains a live link to an existing Excel workbook while providing structured deal management, supplier pipeline tracking, analytics, backlog management, delivery monitoring, and automated daily summaries.
+The ERP Sales & Deals Tracker is a professional web application that elevates Excel-based sales and deal tracking. It maintains a live link to an existing Excel workbook while providing structured deal management, supplier pipeline GPM visibility, analytics, delivery monitoring, and automated daily summaries.
 
 The app is designed for sales professionals and deal managers who currently track opportunities in spreadsheets and need a more capable tool for analysis, workflow management, and proactive alerts — without abandoning their existing Excel workflow.
 
@@ -48,54 +50,65 @@ The primary record representing a sales opportunity or active order.
 | `location` | string | no | Geographic location or site |
 | `inquiry` | text | no | Inquiry description or RFQ summary |
 | `brand` | string | no | Primary brand associated with deal |
-| `progress` | enum | yes | Current pipeline stage (see §2.1.1) |
-| `status` | enum | yes | `open`, `won`, `lost` |
-| `won_date` | date | conditional | Required when status = `won` |
-| `lost_reason` | enum | conditional | Required when status = `lost` (see §7.5) |
-| `delivery_start` | date | conditional | Required when progress ≥ `order_received` |
-| `delivery_end` | date | conditional | Required when progress ≥ `order_received` |
+| `progress` | enum | yes | Current pipeline stage (see §2.1.1) — sole workflow field |
+| `customer_delivery_status` | enum | no | Warehouse → delivery lifecycle (see §2.1.2) |
+| `expected_delivery_date` | date | no | Customer delivery target; drives ETA and Deliveries tab |
+| `inquiry_date` | date | no | When inquiry started |
+| `po_date` | date | no | When customer PO received |
+| `won_date` | date | conditional | Set when progress reaches `po_received` |
+| `lost_reason` | enum | conditional | Used with `no_response` progress (see §7.5) |
+| `delivery_start` | date | no | Legacy delivery window start (optional) |
+| `delivery_end` | date | no | Legacy delivery window end (optional) |
 | `delivery_notes` | text | no | SLA notes, special delivery instructions |
 | `deal_total` | decimal | computed | Sum of line item totals |
 | `currency` | string | no | ISO 4217 code (default: user setting) |
-| `next_action_date` | date | no | Follow-up reminder date |
-| `next_action_note` | text | no | What to do next |
 | `tags` | string[] | no | Freeform labels for filtering |
 | `notes` | text | no | Internal notes |
-| `is_backlogged` | boolean | no | Whether deal is in backlog queue |
 | `created_at` | datetime | auto | Record creation timestamp |
 | `updated_at` | datetime | auto | Last modification timestamp |
 
-#### 2.1.1 Deal Progress Stages
-
-Default pipeline stages (configurable in Settings):
+#### 2.1.1 Deal Progress Stages (v1.4)
 
 | Stage | Label | Description |
 |-------|-------|-------------|
 | `inquiry` | Inquiry | Initial customer inquiry received |
-| `quoting` | Quoting | Preparing or sent quotation |
-| `negotiation` | Negotiation | Price/terms discussion |
-| `order_received` | Order Received | Customer PO or order confirmed |
-| `won` | Won | Deal officially won |
-| `in_delivery` | In Delivery | Fulfilling order to customer |
-| `completed` | Completed | Delivered and closed |
-| `lost` | Lost | Deal lost or cancelled |
+| `quote` | Quote | Quotation prepared or sent |
+| `po_received` | PO Received | Customer PO confirmed |
+| `no_response` | No Response | Deal stalled or closed without PO |
 
-**Stage flow:**
+#### 2.1.2 Customer Delivery Status
+
+Used after PO received; separate from sales progress:
+
+| Status | Label |
+|--------|-------|
+| `waiting_for_warehouse` | Waiting for Warehouse |
+| `preparing_item` | Preparing Item |
+| `on_delivery` | On Delivery |
+| `delivered` | Delivered |
+
+Sales progress:
 
 ```
-inquiry → quoting → negotiation → order_received → won → in_delivery → completed
-                                                                    ↘ lost (from any open stage)
+inquiry → quote → po_received
+                 ↘ no_response (stalled / closed without PO)
 ```
 
-#### 2.1.2 Won Deal Flow
+When a deal reaches `po_received`:
 
-When a deal transitions to `order_received` or `won`:
+1. Record `po_date` and `won_date` (default: today)
+2. Set `customer_delivery_status` (default: `waiting_for_warehouse`)
+3. Set `expected_delivery_date` for ETA and Deliveries tab
 
-1. Prompt user to confirm deal is won (`status` → `won`)
-2. Require `delivery_start` and `delivery_end` dates
-3. Optionally capture `delivery_notes`
-4. Record `won_date` (default: today)
-5. Deal appears in Upcoming Deliveries view based on `delivery_end`
+**Removed:** separate `status` field, backlog queue, `next_action_*` fields.
+
+#### 2.1.3 PO Received Flow
+
+When a deal transitions to `po_received`:
+
+1. Prompt for `po_date`, `expected_delivery_date`, and optional `delivery_notes`
+2. Set initial `customer_delivery_status`
+3. Deal appears in Deliveries view based on `expected_delivery_date` and delivery status
 
 ### 2.2 Deal Line Item
 
@@ -105,6 +118,7 @@ Individual products or services within a deal.
 |-------|------|----------|-------------|
 | `id` | UUID | auto | Unique identifier |
 | `deal_id` | UUID | yes | Parent deal reference |
+| `product_id` | UUID | no | FK to ProductMaster — auto-linked on save |
 | `brand` | string | yes | Brand name |
 | `item_name` | string | yes | Product or service name |
 | `qty` | decimal | yes | Quantity (≥ 0) |
@@ -129,7 +143,9 @@ Tracks procurement status for items sourced from suppliers, linked to a deal or 
 |-------|------|----------|-------------|
 | `id` | UUID | auto | Unique identifier |
 | `deal_id` | UUID | no | Optional parent deal |
-| `supplier_name` | string | yes | Supplier company name |
+| `supplier_master_id` | UUID | no | FK to SupplierMaster — auto-linked on save |
+| `line_item_id` | UUID | no | Optional link to a deal line item |
+| `supplier_name` | string | yes | Supplier company name (denormalized) |
 | `item_description` | string | yes | Item being procured |
 | `status` | enum | yes | Pipeline status (see §2.3.1) |
 | `po_number` | string | no | Purchase order reference |
@@ -167,32 +183,9 @@ Enum values: `waiting_quote` | `po_issued` | `on_delivery` | `delivered`
 
 **Auto-date capture:** When status changes, prompt to set relevant date (`quote_received_date`, `po_issued_date`, `expected_delivery_date`, `actual_delivery_date`).
 
-### 2.4 Backlog Item
+### 2.4 Backlog Item (removed in v1.4)
 
-Represents a deal that is blocked, deprioritized, or waiting on external factors.
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `id` | UUID | auto | Unique identifier |
-| `deal_id` | UUID | yes | Referenced deal |
-| `reason` | enum | yes | Blocker type (see §2.4.1) |
-| `priority` | enum | yes | `low`, `medium`, `high`, `critical` |
-| `notes` | text | no | Explanation of blockage |
-| `follow_up_date` | date | no | When to revisit |
-| `owner` | string | no | Responsible person (for future team mode) |
-| `created_at` | datetime | auto | When added to backlog |
-| `resolved_at` | datetime | no | When promoted or closed |
-
-#### 2.4.1 Backlog Reason Codes
-
-| Reason | Label |
-|--------|-------|
-| `waiting_quote` | Waiting for Supplier Quote |
-| `internal_approval` | Internal Approval Pending |
-| `supplier_delay` | Supplier Delay |
-| `customer_hold` | Customer On Hold |
-| `budget_pending` | Budget Not Approved |
-| `other` | Other |
+Backlog was removed. Use deal progress `no_response` with `lost_reason` for stalled deals, or keep deals in `quote` / `inquiry` with notes and tags.
 
 ---
 
@@ -203,11 +196,11 @@ Represents a deal that is blocked, deprioritized, or waiting on external factors
 #### 3.1.1 Deal List (Table View)
 
 - Display all deals in a sortable, filterable data table
-- Default columns: Company Name, PIC, Brand, Progress, Status, Deal Total, Delivery End, Next Action
+- Default columns: Company Name, PIC, Brand, Progress, Delivery Status, Deal Total, Expected Delivery, Inquiry Date, PO Date
 - Column visibility toggle (user preference)
 - Row click opens deal detail slide-over panel
 - Inline progress dropdown for quick status updates
-- Bulk actions: change progress, add tag, move to backlog, export selected
+- Bulk actions: change progress, add tag, export selected
 
 **Acceptance criteria:**
 - [ ] Table loads within 2s for up to 1,000 deals
@@ -218,29 +211,29 @@ Represents a deal that is blocked, deprioritized, or waiting on external factors
 #### 3.1.2 Deal Kanban View
 
 - Columns represent progress stages
-- Cards show: company name, brand, deal total, delivery end (if set), days in stage
+- Cards show: company name, brand, deal total, expected delivery (if set), delivery status
 - Drag-and-drop to change progress stage
 - Card click opens detail panel
 - Column totals: count and sum of deal values
 
 **Acceptance criteria:**
 - [ ] Drag-and-drop updates progress with optimistic UI
-- [ ] Won/order_received transition triggers delivery period modal
+- [ ] `po_received` transition prompts PO date and expected delivery
 - [ ] Kanban and table views share same filtered dataset
 
 #### 3.1.3 Deal Detail Panel
 
 Slide-over panel (right side) containing:
 
-1. **Header:** Company name, progress badge, status, deal total
+1. **Header:** Company name, progress badge, deal total
 2. **Contact section:** PIC, tel, email, location
-3. **Inquiry section:** Inquiry text, brand, tags, notes
+3. **Inquiry section:** Inquiry text, brand, inquiry date, tags, notes
 4. **Line items table:** Brand, item, qty, unit price, amount, total — with add/edit/delete
-5. **Supplier pipeline sub-panel:** Linked supplier items with status chips
-6. **Delivery period section:** Start/end dates, notes (visible when order_received+)
-7. **Won/Lost section:** Won date, lost reason (when applicable)
+5. **Supplier allocations:** Supplier + category per row (GPM computed on Supplier Pipeline tab)
+6. **Delivery section:** Customer delivery status, expected delivery date, ETA preview, PO date
+7. **Won/Lost section:** Won date, lost reason (when `no_response`)
 8. **Activity timeline:** Status changes, field edits, notes added
-9. **Actions:** Edit, move to backlog, mark won/lost, delete (with confirm)
+9. **Actions:** Edit, delete (with confirm)
 
 **Acceptance criteria:**
 - [ ] All deal fields editable inline or via edit mode
@@ -259,22 +252,16 @@ Slide-over panel (right side) containing:
 #### 3.2.1 Per-Deal Supplier Panel
 
 - Embedded in deal detail (§3.1.3)
-- Add supplier row: supplier name, item, initial status
-- Status chip with dropdown to advance status
-- Date fields appear contextually per status
+- Add supplier row: supplier name, category
+- Optional PO number per allocation
 
 #### 3.2.2 Global Supplier Pipeline View
 
 - Dedicated nav item: **Suppliers**
-- Table of all supplier pipeline items across deals
-- Columns: Supplier, Item, Status, Deal (link), PO#, Expected Delivery, Days in Status
-- Filters: status, supplier name, deal, overdue expected delivery
-- Summary cards: count per status, items stuck > N days (configurable, default 7)
-
-**Acceptance criteria:**
-- [ ] Filter by each status returns correct subset
-- [ ] "Stuck" items highlighted when in same status > threshold days
-- [ ] Clicking deal link opens deal detail panel
+- Table of supplier allocations across deals with GPM rollups
+- Columns: Supplier, Category, Deal (link), Revenue, Unit Cost, GPM %, GPM $
+- Filters: supplier name, category, deal
+- GPM uses Products master `costPrice` matched by line-item product category
 
 ### 3.3 Analytics Dashboard
 
@@ -286,7 +273,7 @@ Primary landing page with at-a-glance metrics:
 - Open deals (count + total value)
 - Won this month (count + value)
 - Win rate (rolling 90 days)
-- Backlog count
+- Deals with `no_response` progress
 
 **Charts (middle section):**
 - Pipeline funnel: deal count and value by progress stage
@@ -295,8 +282,8 @@ Primary landing page with at-a-glance metrics:
 
 **Widgets (bottom section):**
 - Upcoming deliveries (next 7 days) — see §3.4
-- Backlog highlights (top 5 by priority)
-- Supplier items needing attention (stuck > 7 days)
+- Deals in `no_response` progress
+- Supplier pipeline GPM summary
 
 **Filters:** Date range picker (applies to charts and KPIs)
 
@@ -314,8 +301,7 @@ Dedicated nav item: **Analytics**
 - Revenue by brand, location, and time period
 - Supplier lead-time averages (quote turnaround, delivery time)
 - Pipeline velocity: average days per stage, bottleneck identification
-- Supplier performance scorecard: on-time delivery %, avg quote days
-- Backlog aging chart (items by days in backlog)
+- Supplier GPM rollups by category
 - Export: PDF snapshot or Excel download of current analytics view
 
 **Acceptance criteria:**
@@ -328,17 +314,17 @@ Dedicated nav item: **Analytics**
 
 Dedicated nav item: **Deliveries**
 
-Shows deals where `delivery_end` is approaching or past due.
+Shows deals with `expected_delivery_date` approaching or past due, filtered by `customer_delivery_status`.
 
 **Severity bands:**
 
 | Band | Condition | Visual |
 |------|-----------|--------|
-| Overdue | `delivery_end < today` | Red indicator |
-| Due this week | `delivery_end` within 7 days | Amber indicator |
-| Due next week | `delivery_end` within 8–14 days | Neutral/blue indicator |
+| Overdue | `expected_delivery_date < today` and not `delivered` | Red indicator |
+| Due this week | within 7 days | Amber indicator |
+| Due next week | within 8–14 days | Neutral/blue indicator |
 
-**Table columns:** Company, Brand, Delivery Start, Delivery End, Days Remaining, Progress, Deal Total, PIC
+**Table columns:** Company, Brand, Expected Delivery, Delivery Status, Days Remaining, Progress, Deal Total, PIC, Location
 
 **Configuration (Settings):**
 - Alert window: 7 / 14 / 30 days (default: 14)
@@ -351,28 +337,9 @@ Shows deals where `delivery_end` is approaching or past due.
 - [ ] Badge count matches overdue + due-this-week count
 - [ ] Changing delivery dates immediately updates this view
 
-### 3.5 Backlog
+### 3.5 Backlog (removed in v1.4)
 
-#### 3.5.1 Backlog Queue
-
-Dedicated nav item: **Backlog**
-
-- Table: Deal (link), Company, Reason, Priority, Follow-up Date, Days in Backlog, Notes
-- Sort by priority (critical first), then follow-up date
-- Filter by reason, priority
-- Actions per row:
-  - **Promote to active:** Sets `is_backlogged = false`, deal returns to main pipeline
-  - **Edit:** Update reason, priority, notes, follow-up date
-  - **Remove:** Delete backlog entry (deal remains, just removed from backlog)
-
-**Add to backlog:** From deal detail or deals list bulk action. Requires reason and priority.
-
-**Dashboard widget:** Backlog count KPI + top 5 items teaser with "View all" link.
-
-**Acceptance criteria:**
-- [ ] Promoted deals appear in main deals list immediately
-- [ ] Backlog deals excluded from pipeline funnel by default
-- [ ] Follow-up date overdue items highlighted
+Use deal progress `no_response` and notes/tags instead of a separate backlog queue. See [TAB_INTEGRATION.md](./TAB_INTEGRATION.md).
 
 ### 3.6 Excel Link & Editing
 
@@ -405,7 +372,7 @@ User can add mappings for line item columns if present in Excel (Brand, Item, Qt
 
 #### 3.6.3 Two-Way Sync Rules
 
-- App is source of truth for structured relational data (line items, supplier pipeline, backlog)
+- App is source of truth for structured relational data (line items, supplier allocations, products)
 - Excel sync covers flat deal-level columns
 - Sync direction: bidirectional for mapped deal fields
 - Conflict resolution: **review conflicts modal** — show side-by-side diff, user picks app or Excel value per field
@@ -438,10 +405,9 @@ HTML email containing:
 
 1. **Pipeline snapshot:** Count and total value per progress stage
 2. **Upcoming deliveries:** Deals due within alert window (overdue highlighted)
-3. **Backlog highlights:** Items with follow-up date today or overdue
-4. **Supplier attention:** Items stuck in same status > N days
-5. **Follow-up reminders:** Deals with `next_action_date` = today
-6. **Footer:** Link to open app
+3. **No-response deals:** Deals in `no_response` progress
+4. **Supplier pipeline:** GPM highlights and low-margin categories
+5. **Footer:** Link to open app
 
 #### 3.7.3 WhatsApp Summary
 
@@ -457,9 +423,9 @@ Won this month: [X] ($[total])
 - [Company] due [date] (overdue/due soon)
 ...
 
-📋 Backlog: [X] items ([Y] need follow-up)
+📋 No response: [X] deals
 
-🏭 Suppliers: [X] items need attention
+🏭 Suppliers: [X] categories tracked (GPM rollups)
 
 → Open app: [URL]
 ```
@@ -493,14 +459,12 @@ These features elevate the app beyond basic Excel replacement.
 
 - Search bar in top nav
 - Searches across: company name, PIC, brand, inquiry text, PO numbers, supplier names, tags
-- Results grouped by type (Deals, Suppliers, Backlog)
+- Results grouped by type (Deals, Suppliers, Products)
 - Keyboard shortcut: `Cmd/Ctrl + K`
 
-### 4.2 Follow-Up Reminders
+### 4.2 Follow-Up Reminders (removed in v1.4)
 
-- `next_action_date` and `next_action_note` on deals
-- Appears in dashboard widget and daily summary
-- Optional: in-app notification badge on due date
+Use deal notes, tags, and `no_response` progress instead of `next_action_date` fields.
 
 ### 4.3 Duplicate Detection
 
@@ -589,9 +553,8 @@ Required when `status = lost`. Used in analytics win/loss breakdown.
 | **Master Data → Customers** | `/customers` | Customer directory with orders received rollups |
 | **Master Data → Suppliers** | `/supplier-directory` | Supplier contacts with orders given rollups |
 | **Master Data → Products** | `/products` | Product catalog with qty sold, revenue, and deal rollups |
-| Supplier Pipeline | `/suppliers` | Global procurement pipeline items |
-| Backlog | `/backlog` | Blocked/deprioritized deals |
-| Deliveries | `/deliveries` | Upcoming and overdue deliveries |
+| Supplier Pipeline | `/suppliers` | GPM rollups by supplier allocation |
+| Deliveries | `/deliveries` | Upcoming and overdue customer deliveries |
 | Analytics | `/analytics` | Full analytics page *(v1.2 — not in MVP)* |
 | Settings | `/settings` | Multi-sheet Excel import/export, email reports, LAN/mobile guide |
 
@@ -603,15 +566,14 @@ flowchart TB
         Dashboard
         Deals
         Suppliers
-        Backlog
         Deliveries
         Analytics
         Settings
     end
     Deals --> DealDetail
     DealDetail --> LineItems
-    DealDetail --> SupplierPipeline
-    DealDetail --> DeliveryPeriod
+    DealDetail --> SupplierAllocations
+    DealDetail --> CustomerDelivery
     Settings --> ExcelSync
     Settings --> Notifications
 ```
@@ -629,33 +591,30 @@ flowchart TB
 
 ## 6. User Workflows
 
-### 6.1 New Inquiry to Won Deal
+### 6.1 New Inquiry to PO Received
 
 1. Customer sends inquiry
-2. User clicks **+ New Deal**, enters company, PIC, inquiry, brand
+2. User clicks **+ New Deal**, enters company, PIC, inquiry, brand, inquiry date
 3. Deal created at `inquiry` stage
 4. User adds line items (brand, item, qty, unit price)
-5. User advances to `quoting`, adds supplier pipeline items
-6. Supplier quotes received → status updated
-7. User sends quote, advances to `negotiation`
-8. Customer confirms → user advances to `order_received`
-9. App prompts: confirm won, enter delivery period
-10. Deal appears in Deliveries view
-11. User fulfills order, advances to `in_delivery` → `completed`
+5. User advances to `quote`, adds supplier allocations (supplier + category)
+6. User sends quote to customer
+7. Customer confirms → user advances to `po_received`
+8. App prompts: PO date, expected delivery date, initial delivery status
+9. Deal appears in Deliveries view
+10. User updates `customer_delivery_status` through warehouse → delivered
 
-### 6.2 Deal Blocked → Backlog → Resume
+### 6.2 Stalled Deal → No Response
 
-1. Deal stuck waiting for supplier quote
-2. User moves deal to backlog (reason: `waiting_quote`, priority: `medium`)
-3. Deal removed from active pipeline funnel
-4. Supplier quote arrives; user promotes deal from backlog
-5. Deal returns to active pipeline at previous progress stage
+1. Deal stuck waiting for customer after quote
+2. User advances progress to `no_response` with `lost_reason`
+3. Deal remains visible in pipeline filters but excluded from open-deal KPIs as configured
 
 ### 6.3 Daily Review via Notification
 
 1. User receives email/WhatsApp at 08:00
-2. Summary shows 2 overdue deliveries, 3 backlog follow-ups due
-3. User clicks app link, reviews Deliveries and Backlog
+2. Summary shows overdue deliveries and no-response deals
+3. User clicks app link, reviews Deliveries and Deals
 4. Takes action on overdue items
 
 ---
@@ -666,9 +625,7 @@ flowchart TB
 
 - [x] CRUD for deals with all core fields (including PO number)
 - [x] Line items with auto-calculated totals
-- [x] Supplier pipeline per deal and global view
-- [x] Supplier and customer master data with order rollups
-- [x] Backlog add/promote/remove
+- [x] Supplier pipeline per deal and global GPM view
 - [x] Dashboard with KPI cards, analytics widgets, and upcoming deliveries
 - [x] Deliveries view with severity bands
 - [x] XLSX import and export with default column mapping
@@ -677,7 +634,7 @@ flowchart TB
 - [x] Search by company, PIC, brand, inquiry
 - [x] On-demand email pipeline report (Resend)
 - [x] Product master data with sales rollups (`/products`)
-- [x] Multi-sheet Excel import (deals, customers, suppliers, pipeline, backlog, deliveries, products, line items)
+- [x] Multi-sheet Excel import (deals, customers, suppliers, pipeline, deliveries, products, line items)
 - [x] Mobile-responsive layout with LAN access (`0.0.0.0` dev server)
 
 **Deferred from MVP (see v1.1 / v1.2):** import column mapping UI, scheduled daily email, `/analytics` page, saved views.
@@ -707,6 +664,20 @@ flowchart TB
 
 ---
 
+## 7.6 Cross-Page Data Integration
+
+See **[TAB_INTEGRATION.md](./TAB_INTEGRATION.md)** for the full cross-tab consistency guide.
+
+| Flow | Behavior |
+|------|----------|
+| **Deals → Products** | Line items auto-create/link `ProductMaster` via `product_id`. Catalog fields (SKU, name, brand, category, currency) sync bidirectionally; qty/unit price stay deal-specific. |
+| **Deals → Suppliers** | Supplier allocations (supplier + category) auto-link `SupplierMaster`. GPM computed on Supplier Pipeline from Products unit cost. |
+| **Deals → Customers** | Customer fields on deals aggregate to Customers page (grouped by company name). Deal form includes customer search/picker. |
+| **Deals → Deliveries** | Deliveries driven by `expected_delivery_date` and `customer_delivery_status`. |
+| **Progress** | Four-stage `progress` field (`inquiry` → `quote` → `po_received` / `no_response`). Customer delivery is a separate enum. |
+
+---
+
 ## 8. Glossary
 
 | Term | Definition |
@@ -714,8 +685,8 @@ flowchart TB
 | PIC | Person in Charge — primary contact at customer company |
 | PO | Purchase Order |
 | Pipeline | Collection of deals at various progress stages |
-| Backlog | Deals temporarily removed from active pipeline |
-| Progress | Stage within the sales pipeline |
-| Status | Outcome state: open, won, or lost |
+| Progress | Sales stage: Inquiry → Quote → PO Received / No Response |
+| Customer delivery | Warehouse-to-customer status separate from sales progress |
 | Line item | Individual product/service row within a deal |
 | Supplier pipeline | Procurement tracking for items sourced from suppliers |
+| Product catalog | `ProductMaster` records linked from deal line items |

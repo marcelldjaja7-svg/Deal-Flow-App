@@ -1,5 +1,9 @@
+import type { Prisma } from "@prisma/client";
+
 import { calculateDealTotal, calculateLineItemTotals } from "@/lib/deal-calculations";
+import { linkLineItemToProduct, syncLineItemToProduct, updateProductUnitCostAverage } from "@/lib/products/sync";
 import prisma from "@/lib/prisma";
+import { findOrCreateSupplier } from "@/lib/supplier-masters/service";
 
 import {
   serializeActivity,
@@ -13,10 +17,13 @@ import type {
   SupplierItemInput,
 } from "./types";
 
-async function recalculateDealTotal(dealId: string) {
-  const lineItems = await prisma.dealLineItem.findMany({ where: { dealId } });
+async function applyDealTotalInTransaction(
+  tx: Prisma.TransactionClient,
+  dealId: string,
+) {
+  const lineItems = await tx.dealLineItem.findMany({ where: { dealId } });
   const dealTotal = calculateDealTotal(lineItems);
-  await prisma.deal.update({
+  await tx.deal.update({
     where: { id: dealId },
     data: { dealTotal },
   });
@@ -26,7 +33,10 @@ export async function getDealDetail(id: string): Promise<DealDetail | null> {
   const deal = await prisma.deal.findUnique({
     where: { id },
     include: {
-      lineItems: { orderBy: { sortOrder: "asc" } },
+      lineItems: {
+        orderBy: { sortOrder: "asc" },
+        include: { product: true },
+      },
       supplierItems: { orderBy: { createdAt: "asc" } },
       activities: { orderBy: { createdAt: "desc" }, take: 20 },
     },
@@ -34,11 +44,13 @@ export async function getDealDetail(id: string): Promise<DealDetail | null> {
 
   if (!deal) return null;
 
+  const serialized = serializeDeal(deal, {
+    lineItems: deal.lineItems,
+    supplierItems: deal.supplierItems,
+  });
+
   return {
-    ...serializeDeal(deal, {
-      lineItems: deal.lineItems,
-      supplierItems: deal.supplierItems,
-    }),
+    ...serialized,
     lineItems: deal.lineItems.map(serializeLineItem),
     supplierItems: deal.supplierItems.map(serializeSupplierItem),
     activities: deal.activities.map(serializeActivity),
@@ -75,12 +87,25 @@ export async function createLineItem(dealId: string, input: LineItemInput) {
     input.taxPercent ?? 0,
   );
 
+  let productId = input.productId ?? null;
+  if (!productId) {
+    productId = await linkLineItemToProduct({
+      name: input.itemName,
+      brand: input.brand,
+      sku: input.sku,
+      category: input.category,
+      unitPrice: input.unitPrice,
+      currency: input.currency ?? deal.currency,
+    });
+  }
+
   const count = await prisma.dealLineItem.count({ where: { dealId } });
 
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.dealLineItem.create({
       data: {
         dealId,
+        productId,
         brand: input.brand.trim(),
         itemName: input.itemName.trim(),
         qty: input.qty,
@@ -92,7 +117,10 @@ export async function createLineItem(dealId: string, input: LineItemInput) {
         sortOrder: count,
         notes: input.notes?.trim() || null,
       },
+      include: { product: true },
     });
+
+    await applyDealTotalInTransaction(tx, dealId);
 
     await tx.dealActivity.create({
       data: {
@@ -107,7 +135,7 @@ export async function createLineItem(dealId: string, input: LineItemInput) {
     return created;
   });
 
-  await recalculateDealTotal(dealId);
+  await syncLineItemToProduct(item.id);
   const detail = await getDealDetail(dealId);
 
   return {
@@ -124,6 +152,7 @@ export async function updateLineItem(
 ) {
   const existing = await prisma.dealLineItem.findFirst({
     where: { id: lineItemId, dealId },
+    include: { product: true },
   });
 
   if (!existing) {
@@ -131,6 +160,10 @@ export async function updateLineItem(
   }
 
   const merged: LineItemInput = {
+    productId: input.productId !== undefined ? input.productId : existing.productId,
+    sku: input.sku !== undefined ? input.sku : existing.product?.sku ?? null,
+    category:
+      input.category !== undefined ? input.category : existing.product?.category ?? null,
     brand: input.brand ?? existing.brand,
     itemName: input.itemName ?? existing.itemName,
     qty: input.qty ?? Number(existing.qty),
@@ -151,10 +184,29 @@ export async function updateLineItem(
     merged.taxPercent ?? 0,
   );
 
+  const catalogChanged =
+    merged.brand.trim() !== existing.brand.trim() ||
+    merged.itemName.trim() !== existing.itemName.trim() ||
+    (merged.sku ?? "") !== (existing.product?.sku ?? "") ||
+    (merged.category ?? "") !== (existing.product?.category ?? "");
+
+  let productId = merged.productId ?? existing.productId;
+  if (!productId || catalogChanged) {
+    productId = await linkLineItemToProduct({
+      name: merged.itemName,
+      brand: merged.brand,
+      sku: merged.sku,
+      category: merged.category,
+      unitPrice: merged.unitPrice,
+      currency: merged.currency ?? undefined,
+    });
+  }
+
   const item = await prisma.$transaction(async (tx) => {
     const updated = await tx.dealLineItem.update({
       where: { id: lineItemId },
       data: {
+        productId,
         brand: merged.brand.trim(),
         itemName: merged.itemName.trim(),
         qty: merged.qty,
@@ -165,7 +217,10 @@ export async function updateLineItem(
         currency: merged.currency,
         notes: merged.notes?.trim() || null,
       },
+      include: { product: true },
     });
+
+    await applyDealTotalInTransaction(tx, dealId);
 
     await tx.dealActivity.create({
       data: {
@@ -180,7 +235,7 @@ export async function updateLineItem(
     return updated;
   });
 
-  await recalculateDealTotal(dealId);
+  await syncLineItemToProduct(item.id);
   const detail = await getDealDetail(dealId);
 
   return {
@@ -201,6 +256,7 @@ export async function deleteLineItem(dealId: string, lineItemId: string) {
 
   await prisma.$transaction(async (tx) => {
     await tx.dealLineItem.delete({ where: { id: lineItemId } });
+    await applyDealTotalInTransaction(tx, dealId);
     await tx.dealActivity.create({
       data: {
         dealId,
@@ -213,23 +269,20 @@ export async function deleteLineItem(dealId: string, lineItemId: string) {
     });
   });
 
-  await recalculateDealTotal(dealId);
   const detail = await getDealDetail(dealId);
 
-  return { success: true as const, deal: detail };
-}
-
-function toDate(value: string | null | undefined) {
-  if (!value) return null;
-  return new Date(value);
+  return {
+    success: true as const,
+    deal: detail,
+  };
 }
 
 function validateSupplierInput(input: Partial<SupplierItemInput>) {
   const errors: Record<string, string> = {};
 
   if (!input.supplierName?.trim()) errors.supplierName = "Supplier name is required";
-  if (!input.itemDescription?.trim()) {
-    errors.itemDescription = "Item description is required";
+  if (!input.category?.trim()) {
+    errors.category = "Category is required";
   }
 
   return errors;
@@ -246,21 +299,18 @@ export async function createSupplierItem(dealId: string, input: SupplierItemInpu
     return { success: false as const, errors };
   }
 
+  const supplierMasterId =
+    input.supplierMasterId ??
+    (await findOrCreateSupplier({ companyName: input.supplierName }));
+
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.supplierPipelineItem.create({
       data: {
         dealId,
+        supplierMasterId,
         supplierName: input.supplierName.trim(),
-        itemDescription: input.itemDescription.trim(),
-        status: input.status ?? "waiting_quote",
+        category: input.category.trim(),
         poNumber: input.poNumber?.trim() || null,
-        quoteReceivedDate: toDate(input.quoteReceivedDate),
-        poIssuedDate: toDate(input.poIssuedDate),
-        expectedDeliveryDate: toDate(input.expectedDeliveryDate),
-        actualDeliveryDate: toDate(input.actualDeliveryDate),
-        qty: input.qty ?? null,
-        amount: input.amount ?? null,
-        currency: input.currency ?? deal.currency,
         notes: input.notes?.trim() || null,
       },
     });
@@ -270,7 +320,7 @@ export async function createSupplierItem(dealId: string, input: SupplierItemInpu
         dealId,
         actionType: "updated",
         fieldName: "supplier_pipeline",
-        newValue: `Added ${created.supplierName}`,
+        newValue: `Added ${created.supplierName} (${created.category})`,
         actor: "system",
       },
     });
@@ -301,34 +351,13 @@ export async function updateSupplierItem(
   }
 
   const merged: SupplierItemInput = {
+    supplierMasterId:
+      input.supplierMasterId !== undefined
+        ? input.supplierMasterId
+        : existing.supplierMasterId,
     supplierName: input.supplierName ?? existing.supplierName,
-    itemDescription: input.itemDescription ?? existing.itemDescription,
-    status: input.status ?? existing.status,
+    category: input.category ?? existing.category,
     poNumber: input.poNumber !== undefined ? input.poNumber : existing.poNumber,
-    quoteReceivedDate:
-      input.quoteReceivedDate !== undefined
-        ? input.quoteReceivedDate
-        : existing.quoteReceivedDate?.toISOString() ?? null,
-    poIssuedDate:
-      input.poIssuedDate !== undefined
-        ? input.poIssuedDate
-        : existing.poIssuedDate?.toISOString() ?? null,
-    expectedDeliveryDate:
-      input.expectedDeliveryDate !== undefined
-        ? input.expectedDeliveryDate
-        : existing.expectedDeliveryDate?.toISOString() ?? null,
-    actualDeliveryDate:
-      input.actualDeliveryDate !== undefined
-        ? input.actualDeliveryDate
-        : existing.actualDeliveryDate?.toISOString() ?? null,
-    qty: input.qty !== undefined ? input.qty : existing.qty !== null ? Number(existing.qty) : null,
-    amount:
-      input.amount !== undefined
-        ? input.amount
-        : existing.amount !== null
-          ? Number(existing.amount)
-          : null,
-    currency: input.currency !== undefined ? input.currency : existing.currency,
     notes: input.notes !== undefined ? input.notes : existing.notes,
   };
 
@@ -337,37 +366,21 @@ export async function updateSupplierItem(
     return { success: false as const, errors };
   }
 
+  const supplierMasterId =
+    merged.supplierMasterId ??
+    (await findOrCreateSupplier({ companyName: merged.supplierName }));
+
   const item = await prisma.$transaction(async (tx) => {
     const updated = await tx.supplierPipelineItem.update({
       where: { id: supplierId },
       data: {
+        supplierMasterId,
         supplierName: merged.supplierName.trim(),
-        itemDescription: merged.itemDescription.trim(),
-        status: merged.status ?? "waiting_quote",
+        category: merged.category.trim(),
         poNumber: merged.poNumber?.trim() || null,
-        quoteReceivedDate: toDate(merged.quoteReceivedDate),
-        poIssuedDate: toDate(merged.poIssuedDate),
-        expectedDeliveryDate: toDate(merged.expectedDeliveryDate),
-        actualDeliveryDate: toDate(merged.actualDeliveryDate),
-        qty: merged.qty ?? null,
-        amount: merged.amount ?? null,
-        currency: merged.currency,
         notes: merged.notes?.trim() || null,
       },
     });
-
-    if (existing.status !== updated.status) {
-      await tx.dealActivity.create({
-        data: {
-          dealId,
-          actionType: "status_change",
-          fieldName: "supplier_status",
-          oldValue: existing.status,
-          newValue: updated.status,
-          actor: "system",
-        },
-      });
-    }
 
     return updated;
   });

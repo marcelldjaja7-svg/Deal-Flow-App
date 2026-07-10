@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx";
 
 import prisma from "@/lib/prisma";
-import { DEAL_STATUS_LABELS } from "@/lib/deals/constants";
+import { DEAL_PROGRESS_LABELS } from "@/lib/deals/constants";
 import { serializeDeal } from "@/lib/deals/serialize";
 import { importWorkbookFromBuffer } from "@/lib/excel/import-workbook";
 
@@ -17,12 +17,15 @@ const DEFAULT_COLUMN_MAP: Record<string, string> = {
   Progress: "progress",
 };
 
-export async function importDealsFromBuffer(buffer: Buffer) {
-  return importWorkbookFromBuffer(buffer);
+export async function importDealsFromBuffer(
+  buffer: Buffer,
+  options?: { dealsMapping?: Record<string, string> },
+) {
+  return importWorkbookFromBuffer(buffer, options);
 }
 
 export async function exportDealsToBuffer() {
-  const [deals, lineItems, supplierMasters, pipelineItems, backlogItems, products] =
+  const [deals, lineItems, supplierMasters, pipelineItems, products] =
     await Promise.all([
       prisma.deal.findMany({
         orderBy: { companyName: "asc" },
@@ -39,9 +42,6 @@ export async function exportDealsToBuffer() {
       }),
       prisma.supplierMaster.findMany({ orderBy: { companyName: "asc" } }),
       prisma.supplierPipelineItem.findMany({
-        include: { deal: { select: { companyName: true } } },
-      }),
-      prisma.backlogItem.findMany({
         include: { deal: { select: { companyName: true } } },
       }),
       prisma.productMaster.findMany({ orderBy: [{ brand: "asc" }, { name: "asc" }] }),
@@ -70,12 +70,13 @@ export async function exportDealsToBuffer() {
         Qty: deal.qty,
         Amount: deal.amount,
         "Total Amount": deal.totalAmount,
-        Status: DEAL_STATUS_LABELS[deal.status],
+        Progress: DEAL_PROGRESS_LABELS[deal.progress],
         "PO Number": deal.poNumber ?? "",
+        "Supplier PO Numbers": deal.supplierPoNumbers.join(", "),
         "Delivery Status": deal.deliveryStatus,
-        Progress: deal.progress,
-        "Delivery Start": deal.deliveryStart ?? "",
-        "Delivery End": deal.deliveryEnd ?? "",
+        "Expected Delivery Date": deal.expectedDeliveryDate ?? "",
+        "Inquiry Date": deal.inquiryDate ?? "",
+        "PO Date": deal.poDate ?? "",
       })),
     ),
     "Deals",
@@ -110,7 +111,6 @@ export async function exportDealsToBuffer() {
           "Contact Email": s.contactEmail ?? "",
           Location: s.location ?? "",
           Brand: s.brand ?? "",
-          Status: s.progress,
           Notes: s.notes ?? "",
         })),
       ),
@@ -125,44 +125,23 @@ export async function exportDealsToBuffer() {
         pipelineItems.map((item) => ({
           "Company Name": item.deal?.companyName ?? "",
           Supplier: item.supplierName,
-          "Item Description": item.itemDescription,
-          Status: item.status,
+          Category: item.category,
           "PO Number": item.poNumber ?? "",
-          Qty: item.qty ? Number(item.qty) : "",
-          Amount: item.amount ? Number(item.amount) : "",
-          "Expected Delivery": item.expectedDeliveryDate?.toISOString().slice(0, 10) ?? "",
         })),
       ),
       "Supplier Pipeline",
     );
   }
 
-  if (backlogItems.length > 0) {
-    XLSX.utils.book_append_sheet(
-      workbook,
-      XLSX.utils.json_to_sheet(
-        backlogItems.map((item) => ({
-          "Company Name": item.deal.companyName,
-          Reason: item.reason,
-          Priority: item.priority,
-          "Follow Up Date": item.followUpDate?.toISOString().slice(0, 10) ?? "",
-          Owner: item.owner ?? "",
-          Notes: item.notes ?? "",
-        })),
-      ),
-      "Backlog",
-    );
-  }
-
-  const deliveryDeals = deals.filter((d) => d.deliveryEnd || d.deliveryStart);
+  const deliveryDeals = deals.filter((d) => d.expectedDeliveryDate);
   if (deliveryDeals.length > 0) {
     XLSX.utils.book_append_sheet(
       workbook,
       XLSX.utils.json_to_sheet(
         deliveryDeals.map((deal) => ({
           "Company Name": deal.companyName,
-          "Delivery Start": deal.deliveryStart?.toISOString().slice(0, 10) ?? "",
-          "Delivery End": deal.deliveryEnd?.toISOString().slice(0, 10) ?? "",
+          "Expected Delivery Date": deal.expectedDeliveryDate?.toISOString().slice(0, 10) ?? "",
+          "Delivery Status": deal.customerDeliveryStatus ?? "",
           "Delivery Notes": deal.deliveryNotes ?? "",
           Progress: deal.progress,
         })),

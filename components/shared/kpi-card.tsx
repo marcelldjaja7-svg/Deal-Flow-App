@@ -6,13 +6,13 @@ type KpiCardProps = {
 
 export function KpiCard({ label, value, subtext }: KpiCardProps) {
   return (
-    <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)]">
-      <p className="text-sm text-[var(--color-text-secondary)]">{label}</p>
-      <p className="mt-1 text-3xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-        {value}
-      </p>
+    <div className="surface p-5 transition-shadow duration-200 hover:shadow-[var(--shadow-md)]">
+      <p className="text-[13px] font-medium text-[var(--color-text-secondary)]">{label}</p>
+      <p className="text-metric mt-2">{value}</p>
       {subtext ? (
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{subtext}</p>
+        <p className="mt-1.5 text-[13px] tabular-nums text-[var(--color-text-secondary)]">
+          {subtext}
+        </p>
       ) : null}
     </div>
   );

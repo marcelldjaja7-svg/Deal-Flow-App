@@ -1,17 +1,31 @@
 "use client";
 
-import type { DealProgress, DealStatus, LostReason } from "@prisma/client";
-import { useState } from "react";
+import type { CustomerDeliveryStatus, DealProgress, LostReason } from "@prisma/client";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/shared/button";
+import { CustomerPicker } from "@/components/deals/customer-picker";
 import { Input } from "@/components/shared/input";
+import { LineItemsEditor } from "@/components/deals/line-items-editor";
+import { SuppliersEditor } from "@/components/deals/suppliers-editor";
 import { Select } from "@/components/shared/select";
 import {
+  CUSTOMER_DELIVERY_STATUS_OPTIONS,
   DEAL_PROGRESS_OPTIONS,
-  DEAL_STATUS_OPTIONS,
+  DELIVERY_TRACKED_PROGRESS,
   LOST_REASON_OPTIONS,
 } from "@/lib/deals/constants";
-import type { DealInput, DealListItem } from "@/lib/deals/types";
+import { formatEtaLabel } from "@/lib/deals/delivery-status";
+import type { DealInput, DealListItem, LineItemDto } from "@/lib/deals/types";
+
+type SimilarDeal = {
+  id: string;
+  companyName: string;
+  inquiry: string | null;
+  progress: string;
+  similarity: "exact" | "company" | "fuzzy";
+};
 
 type DealFormProps = {
   initial?: DealListItem | null;
@@ -19,6 +33,7 @@ type DealFormProps = {
   onCancel: () => void;
   isSubmitting?: boolean;
   errors?: Record<string, string>;
+  onPricingChanged?: () => void;
 };
 
 const emptyForm: DealInput = {
@@ -30,7 +45,6 @@ const emptyForm: DealInput = {
   inquiry: "",
   brand: "",
   progress: "inquiry",
-  status: "open",
   currency: "USD",
   tags: [],
   notes: "",
@@ -42,6 +56,7 @@ export function DealForm({
   onCancel,
   isSubmitting,
   errors = {},
+  onPricingChanged,
 }: DealFormProps) {
   const [form, setForm] = useState<DealInput>(() =>
     initial
@@ -54,21 +69,66 @@ export function DealForm({
           inquiry: initial.inquiry ?? "",
           brand: initial.brand ?? "",
           progress: initial.progress,
-          status: initial.status,
           wonDate: initial.wonDate,
           lostReason: initial.lostReason,
+          customerDeliveryStatus: initial.customerDeliveryStatus,
+          expectedDeliveryDate: initial.expectedDeliveryDate,
           deliveryStart: initial.deliveryStart,
           deliveryEnd: initial.deliveryEnd,
           deliveryNotes: initial.deliveryNotes ?? "",
           poNumber: initial.poNumber ?? "",
           currency: initial.currency,
-          nextActionDate: initial.nextActionDate,
-          nextActionNote: initial.nextActionNote ?? "",
+          inquiryDate: initial.inquiryDate,
+          poDate: initial.poDate,
           tags: initial.tags,
           notes: initial.notes ?? "",
         }
       : emptyForm,
   );
+  const [similarDeals, setSimilarDeals] = useState<SimilarDeal[]>([]);
+  const [lineItems, setLineItems] = useState<LineItemDto[]>([]);
+  const [duplicateDismissed, setDuplicateDismissed] = useState(false);
+  const duplicateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isCreate = !initial;
+
+  useEffect(() => {
+    if (!isCreate) {
+      setSimilarDeals([]);
+      return;
+    }
+
+    if (duplicateTimer.current) clearTimeout(duplicateTimer.current);
+
+    if (!form.companyName.trim()) {
+      setSimilarDeals([]);
+      setDuplicateDismissed(false);
+      return;
+    }
+
+    duplicateTimer.current = setTimeout(async () => {
+      const params = new URLSearchParams({
+        companyName: form.companyName.trim(),
+      });
+      if (form.inquiry?.trim()) params.set("inquiry", form.inquiry.trim());
+
+      const response = await fetch(`/api/deals/check-duplicate?${params}`);
+      if (!response.ok) return;
+      const json = await response.json();
+      setSimilarDeals(json.data ?? []);
+      setDuplicateDismissed(false);
+    }, 400);
+
+    return () => {
+      if (duplicateTimer.current) clearTimeout(duplicateTimer.current);
+    };
+  }, [form.companyName, form.inquiry, isCreate]);
+
+  useEffect(() => {
+    if (!initial?.id) return;
+    void fetch(`/api/deals/${initial.id}`)
+      .then((r) => r.json())
+      .then((json) => setLineItems((json.data?.lineItems as LineItemDto[]) ?? []));
+  }, [initial?.id]);
 
   const update = <K extends keyof DealInput>(key: K, value: DealInput[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -76,17 +136,73 @@ export function DealForm({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isCreate && similarDeals.length > 0 && !duplicateDismissed) {
+      return;
+    }
     await onSubmit(form);
   };
 
-  const showDeliveryFields =
-    form.progress === "order_received" ||
-    form.progress === "won" ||
-    form.progress === "in_delivery" ||
-    form.progress === "completed";
+  const showDeliveryFields = DELIVERY_TRACKED_PROGRESS.includes(
+    form.progress ?? "inquiry",
+  );
+
+  const etaPreview = form.expectedDeliveryDate
+    ? formatEtaLabel(
+        Math.ceil(
+          (new Date(form.expectedDeliveryDate).setHours(0, 0, 0, 0) -
+            new Date().setHours(0, 0, 0, 0)) /
+            (24 * 60 * 60 * 1000),
+        ),
+      )
+    : "—";
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
+      {isCreate && similarDeals.length > 0 && !duplicateDismissed ? (
+        <div className="rounded-lg border border-[var(--color-warning)] bg-[rgba(255,149,0,0.08)] px-4 py-3 text-sm">
+          <p className="font-medium text-[var(--color-text-primary)]">
+            Similar deal{similarDeals.length > 1 ? "s" : ""} found
+          </p>
+          <ul className="mt-2 space-y-1 text-[var(--color-text-secondary)]">
+            {similarDeals.slice(0, 3).map((deal) => (
+              <li key={deal.id}>
+                <Link
+                  className="text-[var(--color-accent)] hover:underline"
+                  href={`/deals?deal=${deal.id}`}
+                  target="_blank"
+                >
+                  {deal.companyName}
+                </Link>
+                {deal.inquiry ? ` — ${deal.inquiry.slice(0, 60)}` : null}
+                <span className="ml-1 text-xs text-[var(--color-text-tertiary)]">
+                  ({deal.similarity})
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Button
+            className="mt-3"
+            size="sm"
+            type="button"
+            variant="secondary"
+            onClick={() => setDuplicateDismissed(true)}
+          >
+            Create anyway
+          </Button>
+        </div>
+      ) : null}
+
+      <CustomerPicker
+        onSelect={(customer) => {
+          update("companyName", customer.companyName);
+          update("pic", customer.pic);
+          update("contactTel", customer.contactTel ?? "");
+          update("contactEmail", customer.contactEmail ?? "");
+          update("location", customer.location ?? "");
+          update("brand", customer.brand ?? "");
+        }}
+      />
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           label="Company Name *"
@@ -149,36 +265,23 @@ export function DealForm({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Select
-          label="Progress"
-          name="progress"
-          value={form.progress}
-          onChange={(event) =>
-            update("progress", event.target.value as DealProgress)
-          }
-          options={DEAL_PROGRESS_OPTIONS.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-          error={errors.progress}
-        />
-        <Select
-          label="Status"
-          name="status"
-          value={form.status}
-          onChange={(event) => update("status", event.target.value as DealStatus)}
-          options={DEAL_STATUS_OPTIONS.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-          error={errors.status}
-        />
-      </div>
+      <Select
+        label="Progress"
+        name="progress"
+        value={form.progress}
+        onChange={(event) =>
+          update("progress", event.target.value as DealProgress)
+        }
+        options={DEAL_PROGRESS_OPTIONS.map((option) => ({
+          value: option.value,
+          label: option.label,
+        }))}
+        error={errors.progress}
+      />
 
-      {form.status === "lost" ? (
+      {form.progress === "no_response" ? (
         <Select
-          label="Lost Reason *"
+          label="Reason *"
           name="lostReason"
           value={form.lostReason ?? ""}
           onChange={(event) =>
@@ -197,36 +300,45 @@ export function DealForm({
 
       {showDeliveryFields ? (
         <div className="grid gap-4 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] p-4 sm:grid-cols-2">
-          <Input
-            label="Delivery Start *"
-            name="deliveryStart"
-            type="date"
-            value={form.deliveryStart?.slice(0, 10) ?? ""}
+          <Select
+            label="Delivery Status *"
+            name="customerDeliveryStatus"
+            value={form.customerDeliveryStatus ?? ""}
             onChange={(event) =>
               update(
-                "deliveryStart",
+                "customerDeliveryStatus",
+                (event.target.value || null) as CustomerDeliveryStatus | null,
+              )
+            }
+            options={[
+              { value: "", label: "Select status" },
+              ...CUSTOMER_DELIVERY_STATUS_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+              })),
+            ]}
+            error={errors.customerDeliveryStatus}
+          />
+          <Input
+            label="Expected Delivery Date *"
+            name="expectedDeliveryDate"
+            type="date"
+            value={form.expectedDeliveryDate?.slice(0, 10) ?? ""}
+            onChange={(event) =>
+              update(
+                "expectedDeliveryDate",
                 event.target.value
                   ? new Date(event.target.value).toISOString()
                   : null,
               )
             }
-            error={errors.deliveryStart}
+            error={errors.expectedDeliveryDate}
           />
-          <Input
-            label="Delivery End *"
-            name="deliveryEnd"
-            type="date"
-            value={form.deliveryEnd?.slice(0, 10) ?? ""}
-            onChange={(event) =>
-              update(
-                "deliveryEnd",
-                event.target.value
-                  ? new Date(event.target.value).toISOString()
-                  : null,
-              )
-            }
-            error={errors.deliveryEnd}
-          />
+          <div className="sm:col-span-2">
+            <p className="text-[13px] text-[var(--color-text-secondary)]">
+              Automatic ETA from today: <span className="font-medium text-[var(--color-text-primary)]">{etaPreview}</span>
+            </p>
+          </div>
           <div className="sm:col-span-2">
             <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-text-secondary)]">
               Delivery Notes
@@ -240,15 +352,64 @@ export function DealForm({
         </div>
       ) : null}
 
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-muted)] p-4">
+        {initial?.id ? (
+          <LineItemsEditor
+            dealId={initial.id}
+            currency={form.currency ?? "USD"}
+            onChanged={() => {
+              onPricingChanged?.();
+              void fetch(`/api/deals/${initial.id}`)
+                .then((r) => r.json())
+                .then((json) =>
+                  setLineItems((json.data?.lineItems as LineItemDto[]) ?? []),
+                );
+            }}
+          />
+        ) : (
+          <Input
+            label="Deal Value (pricing)"
+            name="dealTotal"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="0.00"
+            value={form.dealTotal ?? ""}
+            onChange={(event) =>
+              update(
+                "dealTotal",
+                event.target.value === "" ? undefined : Number(event.target.value),
+              )
+            }
+            error={errors.dealTotal}
+          />
+        )}
+        {!initial?.id ? (
+          <p className="mt-1.5 text-[11px] text-[var(--color-text-tertiary)]">
+            Set a total value now, or add detailed line items after saving the deal.
+          </p>
+        ) : null}
+      </div>
+
+      {initial?.id ? (
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-muted)] p-4">
+          <SuppliersEditor
+            dealId={initial.id}
+            lineItems={lineItems}
+            currency={form.currency ?? "USD"}
+          />
+        </div>
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
-          label="Next Action Date"
-          name="nextActionDate"
+          label="Inquiry Date"
+          name="inquiryDate"
           type="date"
-          value={form.nextActionDate?.slice(0, 10) ?? ""}
+          value={form.inquiryDate?.slice(0, 10) ?? ""}
           onChange={(event) =>
             update(
-              "nextActionDate",
+              "inquiryDate",
               event.target.value
                 ? new Date(event.target.value).toISOString()
                 : null,
@@ -256,10 +417,16 @@ export function DealForm({
           }
         />
         <Input
-          label="Next Action Note"
-          name="nextActionNote"
-          value={form.nextActionNote ?? ""}
-          onChange={(event) => update("nextActionNote", event.target.value)}
+          label="PO Date"
+          name="poDate"
+          type="date"
+          value={form.poDate?.slice(0, 10) ?? ""}
+          onChange={(event) =>
+            update(
+              "poDate",
+              event.target.value ? new Date(event.target.value).toISOString() : null,
+            )
+          }
         />
       </div>
 
@@ -278,7 +445,7 @@ export function DealForm({
         <Button variant="secondary" type="button" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" disabled={isSubmitting || (isCreate && similarDeals.length > 0 && !duplicateDismissed)}>
           {isSubmitting ? "Saving..." : initial ? "Update Deal" : "Create Deal"}
         </Button>
       </div>

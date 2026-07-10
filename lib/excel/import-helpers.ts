@@ -1,10 +1,4 @@
-import type {
-  BacklogPriority,
-  BacklogReason,
-  DealProgress,
-  DealStatus,
-  SupplierStatus,
-} from "@prisma/client";
+import type { CustomerDeliveryStatus, DealProgress } from "@prisma/client";
 
 export type ImportError = { row: number; sheet: string; message: string };
 
@@ -60,19 +54,24 @@ const PROGRESS_MAP: Record<string, DealProgress> = {
   inquiry: "inquiry",
   new: "inquiry",
   lead: "inquiry",
-  quoting: "quoting",
-  quote: "quoting",
-  negotiation: "negotiation",
-  negotiating: "negotiation",
-  orderreceived: "order_received",
-  order: "order_received",
-  won: "won",
-  indelivery: "in_delivery",
-  delivering: "in_delivery",
-  completed: "completed",
-  done: "completed",
-  lost: "lost",
-  cancelled: "lost",
+  quote: "quote",
+  quoting: "quote",
+  negotiation: "quote",
+  negotiating: "quote",
+  poreceived: "po_received",
+  po: "po_received",
+  orderreceived: "po_received",
+  order: "po_received",
+  won: "po_received",
+  ondelivery: "po_received",
+  indelivery: "po_received",
+  delivering: "po_received",
+  delivered: "po_received",
+  completed: "po_received",
+  done: "po_received",
+  noresponse: "no_response",
+  lost: "no_response",
+  cancelled: "no_response",
 };
 
 export function mapProgress(value: string): DealProgress {
@@ -80,57 +79,20 @@ export function mapProgress(value: string): DealProgress {
   return PROGRESS_MAP[key] ?? "inquiry";
 }
 
-const STATUS_MAP: Record<string, DealStatus> = {
-  open: "open",
-  won: "won",
-  lost: "lost",
-};
-
-export function mapDealStatus(value: string): DealStatus {
-  const key = value.toLowerCase().trim();
-  return STATUS_MAP[key] ?? "open";
-}
-
-const SUPPLIER_STATUS_MAP: Record<string, SupplierStatus> = {
-  waitingquote: "waiting_quote",
-  waitingforquote: "waiting_quote",
-  quote: "waiting_quote",
-  poissued: "po_issued",
-  po: "po_issued",
+const CUSTOMER_DELIVERY_STATUS_MAP: Record<string, CustomerDeliveryStatus> = {
+  waitingforwarehouse: "waiting_for_warehouse",
+  warehouse: "waiting_for_warehouse",
+  preparingitem: "preparing_item",
+  preparing: "preparing_item",
   ondelivery: "on_delivery",
-  delivery: "on_delivery",
+  indelivery: "on_delivery",
   delivered: "delivered",
+  completed: "delivered",
 };
 
-export function mapSupplierStatus(value: string): SupplierStatus {
+export function mapCustomerDeliveryStatus(value: string): CustomerDeliveryStatus | null {
   const key = value.toLowerCase().trim().replace(/[\s_-]+/g, "");
-  return SUPPLIER_STATUS_MAP[key] ?? "waiting_quote";
-}
-
-const BACKLOG_REASON_MAP: Record<string, BacklogReason> = {
-  waitingquote: "waiting_quote",
-  internalapproval: "internal_approval",
-  supplierdelay: "supplier_delay",
-  customerhold: "customer_hold",
-  budgetpending: "budget_pending",
-  other: "other",
-};
-
-export function mapBacklogReason(value: string): BacklogReason {
-  const key = value.toLowerCase().trim().replace(/[\s_-]+/g, "");
-  return BACKLOG_REASON_MAP[key] ?? "other";
-}
-
-const BACKLOG_PRIORITY_MAP: Record<string, BacklogPriority> = {
-  low: "low",
-  medium: "medium",
-  high: "high",
-  critical: "critical",
-};
-
-export function mapBacklogPriority(value: string): BacklogPriority {
-  const key = value.toLowerCase().trim();
-  return BACKLOG_PRIORITY_MAP[key] ?? "medium";
+  return CUSTOMER_DELIVERY_STATUS_MAP[key] ?? null;
 }
 
 export function emptyResult(): SheetImportResult {

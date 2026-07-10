@@ -1,62 +1,145 @@
 import prisma from "@/lib/prisma";
+import type { SupplierPipelineRow } from "@/lib/deals/types";
+
+function normalizeCategory(value: string | null | undefined): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function categoriesMatch(
+  supplierCategory: string,
+  lineItemCategory: string | null | undefined,
+): boolean {
+  const supplier = normalizeCategory(supplierCategory);
+  const item = normalizeCategory(lineItemCategory);
+
+  if (!supplier) return true;
+  if (!item) return false;
+  return supplier === item || item.includes(supplier) || supplier.includes(item);
+}
 
 export async function listSupplierPipeline(filters?: {
-  status?: string;
   supplier?: string;
   search?: string;
+  dealProgress?: string;
 }) {
-  const where: Record<string, unknown> = {};
+  const where: Record<string, unknown> = {
+    dealId: { not: null },
+  };
 
-  if (filters?.status) where.status = filters.status;
   if (filters?.supplier) {
     where.supplierName = { contains: filters.supplier };
   }
   if (filters?.search) {
     where.OR = [
       { supplierName: { contains: filters.search } },
-      { itemDescription: { contains: filters.search } },
+      { category: { contains: filters.search } },
     ];
   }
 
-  const items = await prisma.supplierPipelineItem.findMany({
+  const supplierItems = await prisma.supplierPipelineItem.findMany({
     where,
-    orderBy: { updatedAt: "desc" },
+    orderBy: [{ supplierName: "asc" }, { category: "asc" }],
     include: {
       deal: {
-        select: { id: true, companyName: true },
+        select: {
+          id: true,
+          companyName: true,
+          progress: true,
+          currency: true,
+          lineItems: {
+            orderBy: { sortOrder: "asc" },
+            include: { product: true },
+          },
+        },
       },
+      supplierMaster: { select: { id: true, companyName: true } },
     },
   });
 
-  const now = Date.now();
-  const stuckThreshold = 7 * 24 * 60 * 60 * 1000;
+  const rows: SupplierPipelineRow[] = [];
 
-  const statusCounts = await prisma.supplierPipelineItem.groupBy({
-    by: ["status"],
-    _count: true,
-  });
+  for (const supplierItem of supplierItems) {
+    const deal = supplierItem.deal;
+    if (!deal) continue;
+
+    if (filters?.dealProgress && deal.progress !== filters.dealProgress) {
+      continue;
+    }
+
+    const matchedLineItems = deal.lineItems.filter((lineItem) =>
+      categoriesMatch(supplierItem.category, lineItem.product?.category),
+    );
+
+    const itemsToShow =
+      matchedLineItems.length > 0 ? matchedLineItems : deal.lineItems;
+
+    if (itemsToShow.length === 0) {
+      rows.push({
+        id: `${supplierItem.id}-empty`,
+        supplierName: supplierItem.supplierName,
+        supplierMasterId: supplierItem.supplierMasterId,
+        itemName: "—",
+        category: supplierItem.category,
+        dealId: deal.id,
+        dealCompany: deal.companyName,
+        dealProgress: deal.progress,
+        unitCost: null,
+        totalCost: null,
+        qty: 0,
+        amount: 0,
+        totalAmount: 0,
+        gpm: null,
+        gpmPercent: null,
+        currency: deal.currency,
+        lineItemId: "",
+      });
+      continue;
+    }
+
+    for (const lineItem of itemsToShow) {
+      const qty = Number(lineItem.qty);
+      const amount = Number(lineItem.amount);
+      const totalAmount = Number(lineItem.totalAmount);
+      const unitCost =
+        lineItem.product?.costPrice !== null && lineItem.product?.costPrice !== undefined
+          ? Number(lineItem.product.costPrice)
+          : null;
+      const totalCost = unitCost !== null ? unitCost * qty : null;
+      const gpm = totalCost !== null ? amount - totalCost : null;
+      const gpmPercent =
+        gpm !== null && amount > 0 ? (gpm / amount) * 100 : null;
+
+      rows.push({
+        id: `${supplierItem.id}-${lineItem.id}`,
+        supplierName: supplierItem.supplierName,
+        supplierMasterId: supplierItem.supplierMasterId,
+        itemName: lineItem.itemName,
+        category: supplierItem.category,
+        dealId: deal.id,
+        dealCompany: deal.companyName,
+        dealProgress: deal.progress,
+        unitCost,
+        totalCost,
+        qty,
+        amount,
+        totalAmount,
+        gpm,
+        gpmPercent,
+        currency: lineItem.currency ?? deal.currency,
+        lineItemId: lineItem.id,
+      });
+    }
+  }
+
+  const supplierCount = new Set(rows.map((row) => row.supplierName)).size;
+  const dealCount = new Set(rows.map((row) => row.dealId).filter(Boolean)).size;
 
   return {
-    items: items.map((item) => ({
-      id: item.id,
-      dealId: item.dealId,
-      dealCompany: item.deal?.companyName ?? null,
-      supplierName: item.supplierName,
-      itemDescription: item.itemDescription,
-      status: item.status,
-      poNumber: item.poNumber,
-      expectedDeliveryDate: item.expectedDeliveryDate?.toISOString() ?? null,
-      actualDeliveryDate: item.actualDeliveryDate?.toISOString() ?? null,
-      daysInStatus: Math.floor(
-        (now - item.updatedAt.getTime()) / (24 * 60 * 60 * 1000),
-      ),
-      isStuck:
-        item.status !== "delivered" &&
-        now - item.updatedAt.getTime() > stuckThreshold,
-      updatedAt: item.updatedAt.toISOString(),
-    })),
-    statusCounts: Object.fromEntries(
-      statusCounts.map((s) => [s.status, s._count]),
-    ),
+    rows,
+    summary: {
+      rowCount: rows.length,
+      supplierCount,
+      dealCount,
+    },
   };
 }

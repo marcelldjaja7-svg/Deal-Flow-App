@@ -16,19 +16,15 @@ export function DashboardPanel({
   className = "",
 }: DashboardPanelProps) {
   return (
-    <div
-      className={`rounded-xl border border-[var(--color-border-subtle)] bg-white p-5 shadow-[var(--shadow-md)] ${className}`}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
-          {title}
-        </h2>
+    <div className={`surface p-5 ${className}`}>
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-3">
+        <h2 className="text-title text-base">{title}</h2>
         {href ? (
           <Link
             href={href}
-            className="shrink-0 text-sm text-[var(--color-accent)] hover:underline"
+            className="shrink-0 text-[13px] font-medium text-[var(--color-accent)] transition-colors hover:text-[var(--color-accent-hover)]"
           >
-            {hrefLabel}
+            {hrefLabel} →
           </Link>
         ) : null}
       </div>
@@ -59,19 +55,19 @@ export function StatBar({
   max,
   tone = "accent",
 }: StatBarProps) {
-  const width = max > 0 ? Math.max((value / max) * 100, value > 0 ? 4 : 0) : 0;
+  const width = max > 0 ? Math.max((value / max) * 100, value > 0 ? 3 : 0) : 0;
 
   return (
     <div>
-      <div className="mb-1 flex justify-between gap-3 text-sm">
-        <span className="truncate text-[var(--color-text-primary)]">{label}</span>
-        <span className="shrink-0 text-[var(--color-text-secondary)]">
+      <div className="mb-1.5 flex justify-between gap-3 text-[13px]">
+        <span className="truncate font-medium text-[var(--color-text-primary)]">{label}</span>
+        <span className="shrink-0 tabular-nums text-[var(--color-text-secondary)]">
           {displayValue ?? value}
         </span>
       </div>
-      <div className="h-2 rounded-full bg-[var(--color-bg-tertiary)]">
+      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-bg-tertiary)]">
         <div
-          className={`h-2 rounded-full transition-all ${toneClasses[tone]}`}
+          className={`h-full rounded-full transition-all duration-500 ease-out ${toneClasses[tone]}`}
           style={{ width: `${width}%` }}
         />
       </div>
@@ -91,23 +87,23 @@ export function MonthBar({ label, won, lost, max }: MonthBarProps) {
   const lostWidth = max > 0 ? (lost / max) * 100 : 0;
 
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="w-10 shrink-0 text-xs text-[var(--color-text-secondary)]">
+    <div className="flex items-center gap-3 text-[13px]">
+      <span className="w-9 shrink-0 text-[11px] font-medium tabular-nums text-[var(--color-text-secondary)]">
         {label}
       </span>
-      <div className="flex flex-1 gap-1">
+      <div className="flex flex-1 gap-0.5">
         <div
-          className="h-6 rounded bg-[var(--color-success)]/80"
-          style={{ width: `${wonWidth}%`, minWidth: won > 0 ? "4px" : 0 }}
+          className="h-5 rounded-[3px] bg-[var(--color-success)]"
+          style={{ width: `${wonWidth}%`, minWidth: won > 0 ? "3px" : 0 }}
           title={`${won} won`}
         />
         <div
-          className="h-6 rounded bg-[var(--color-danger)]/70"
-          style={{ width: `${lostWidth}%`, minWidth: lost > 0 ? "4px" : 0 }}
+          className="h-5 rounded-[3px] bg-[var(--color-danger)]/85"
+          style={{ width: `${lostWidth}%`, minWidth: lost > 0 ? "3px" : 0 }}
           title={`${lost} lost`}
         />
       </div>
-      <span className="w-16 shrink-0 text-right text-xs text-[var(--color-text-tertiary)]">
+      <span className="w-14 shrink-0 text-right text-[11px] tabular-nums text-[var(--color-text-tertiary)]">
         {won}W / {lost}L
       </span>
     </div>

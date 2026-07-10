@@ -1,5 +1,7 @@
 # Integrations
 
+> **v1.4:** Backlog and `next_action_*` fields removed. Daily summary uses `expected_delivery_date`, `customer_delivery_status`, `no_response` deals, and supplier GPM highlights. See [TAB_INTEGRATION.md](./TAB_INTEGRATION.md).
+
 ## 1. Overview
 
 This document specifies integration requirements for:
@@ -379,27 +381,21 @@ interface DailySummaryData {
   upcomingDeliveries: {
     company: string;
     brand: string;
-    deliveryEnd: string;
+    expectedDeliveryDate: string;
+    deliveryStatus: string;
     daysRemaining: number;
     isOverdue: boolean;
   }[];
-  backlogItems: {
+  noResponseDeals: {
     company: string;
-    reason: string;
-    priority: string;
-    followUpDate: string;
-    isOverdue: boolean;
+    lostReason: string;
+    dealTotal: number;
   }[];
-  stuckSuppliers: {
+  supplierGpmHighlights: {
     supplier: string;
-    item: string;
-    status: string;
-    daysInStatus: number;
+    category: string;
+    gpmPercent: number;
     dealCompany: string;
-  }[];
-  followUpReminders: {
-    company: string;
-    action: string;
   }[];
   appUrl: string;
 }
@@ -699,53 +695,49 @@ async function gatherSummaryData(settings: NotificationSettings) {
     
     pipeline: await db.query(`
       SELECT progress, COUNT(*) as count, COALESCE(SUM(deal_total), 0) as value
-      FROM deals WHERE status = 'open' AND is_backlogged = FALSE
+      FROM deals
+      WHERE progress NOT IN ('no_response')
       GROUP BY progress
     `),
     
     openDealsTotal: await db.query(`
       SELECT COUNT(*) as count, COALESCE(SUM(deal_total), 0) as value
-      FROM deals WHERE status = 'open' AND is_backlogged = FALSE
+      FROM deals
+      WHERE progress NOT IN ('no_response')
     `),
     
     wonThisMonth: await db.query(`
       SELECT COUNT(*) as count, COALESCE(SUM(deal_total), 0) as value
-      FROM deals WHERE status = 'won' AND won_date >= DATE_TRUNC('month', CURRENT_DATE)
+      FROM deals
+      WHERE progress = 'po_received'
+        AND won_date >= DATE_TRUNC('month', CURRENT_DATE)
     `),
     
     upcomingDeliveries: await db.query(`
-      SELECT company_name, brand, delivery_end,
-             (delivery_end - CURRENT_DATE) as days_remaining
+      SELECT company_name, brand, expected_delivery_date, customer_delivery_status,
+             (expected_delivery_date - CURRENT_DATE) as days_remaining
       FROM deals
-      WHERE status = 'won' AND delivery_end <= CURRENT_DATE + INTERVAL '${alertWindow} days'
-        AND progress NOT IN ('completed', 'lost')
-      ORDER BY delivery_end ASC
+      WHERE progress = 'po_received'
+        AND customer_delivery_status != 'delivered'
+        AND expected_delivery_date <= CURRENT_DATE + INTERVAL '${alertWindow} days'
+      ORDER BY expected_delivery_date ASC
       LIMIT 10
     `),
     
-    backlogItems: await db.query(`
-      SELECT d.company_name, b.reason, b.priority, b.follow_up_date
-      FROM backlog_items b
-      JOIN deals d ON d.id = b.deal_id
-      WHERE b.resolved_at IS NULL
-      ORDER BY b.priority DESC, b.follow_up_date ASC
-      LIMIT 5
-    `),
-    
-    stuckSuppliers: await db.query(`
-      SELECT supplier_name, item_description, status,
-             (CURRENT_DATE - updated_at::date) as days_in_status,
-             d.company_name as deal_company
-      FROM supplier_pipeline_items s
-      LEFT JOIN deals d ON d.id = s.deal_id
-      WHERE status != 'delivered' AND updated_at < NOW() - INTERVAL '${stuckThreshold} days'
-      LIMIT 5
-    `),
-    
-    followUpReminders: await db.query(`
-      SELECT company_name, next_action_note
+    noResponseDeals: await db.query(`
+      SELECT company_name, lost_reason, deal_total
       FROM deals
-      WHERE next_action_date = CURRENT_DATE AND status = 'open'
+      WHERE progress = 'no_response'
+      ORDER BY updated_at DESC
+      LIMIT 5
+    `),
+    
+    supplierGpmHighlights: await db.query(`
+      SELECT s.supplier_name, s.category, d.company_name as deal_company
+      FROM supplier_pipeline_items s
+      JOIN deals d ON d.id = s.deal_id
+      WHERE d.progress = 'po_received'
+      LIMIT 5
     `),
     
     appUrl: process.env.APP_URL,
